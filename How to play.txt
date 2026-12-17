@@ -52,3 +52,18 @@ TWO WAYS TO PLAY (pick on the start screen under PLAY MODE)
                          X throw candy canes.  Phone: slide to run, swipe up
                          to jump, tap to throw candy canes.
   Music: tap the note button on the start screen (or press M) to turn it off/on.
+
+HEROES (pick one on the start screen, or press C)
+  Santa        - all-round hero
+  Mama Santa   - starts with an extra heart, hold jump to float, throws cookies
+  Ice Penguin  - runs faster and belly-slides
+  Ice Man      - icicles can't hurt him, shoots icicles
+  Ninja Santa  - double jump (press jump again in the air), throws ninja stars
+  Pick a level, then press the big START button (or Space).
+
+SUPER SANTA BOSS FIGHT
+  At the end of every level the Monster King has locked up a friend.
+  Who you rescue depends on your hero. Your gun fires by itself; grab
+  the falling crates for the Candy Shotgun, Gift Bazooka or Star Blaster.
+  Jump on his head for big damage, jump over his shockwaves, and hit him
+  hard when he is dizzy after a charge. Then walk into Santa's Castle!

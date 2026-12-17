@@ -44,6 +44,10 @@
                   G5:1 G5:1 G5:1  F#5:2 F#5:1  G5:1 F#5:1 E5:1  D5:2 A5:1  B5:1 A5:1 G5:1  D6:1 D5:1 D5:0.5 D5:0.5  E5:1 A5:1 F#5:1  G5:3`),
       bass: 'D3 G2 C3 A2 D3 E3 C3 D3 G2 G2 D3 C3 D3 G2 B2 D3 G2' },
     // God Rest Ye Merry Gentlemen (traditional English: public domain)
+    boss: { bpm: 160, bar: 4, wave: 'sawtooth', // original boss-fight tune
+      mel: parse(`A4:1 A4:1 C5:1 A4:1  E5:1 A4:1 D5:1 C5:1  A4:1 A4:1 C5:1 A4:1  G5:1 F5:1 E5:1 D5:1
+                  F4:1 F4:1 A4:1 F4:1  C5:1 F4:1 B4:1 A4:1  G4:1 G4:1 B4:1 G4:1  E5:2 G#4:2`),
+      bass: 'A2 A2 A2 A2 F2 F2 G2 E2' },
     world3: { bpm: 132, bar: 4, wave: 'sawtooth',
       mel: parse(`E5:1 E5:1 B5:1 B5:1  A5:1 G5:1 F#5:1 E5:1  D5:1 E5:1 F#5:1 G5:1  A5:1 B5:3
                   E5:1 E5:1 B5:1 B5:1  A5:1 G5:1 F#5:1 E5:1  D5:1 E5:1 F#5:1 G5:1  A5:1 B5:3
