@@ -13,6 +13,8 @@ Controls (keyboard)            Controls (phone - no buttons, just your finger)
   Left / Right arrows - run      Slide finger left / right anywhere - run
   Space or Up - jump             Swipe up - jump
   Tap Space 5x - sleigh          Swipe up 5 times fast - sleigh
+  Tap Space 10x - Santa Rocket   Swipe up 10 times fast - Santa Rocket
+  T - Turbo Jump (when charged)  Tap the screen - Turbo Jump (when charged)
   P - pause                      II button - pause
   L - change level (game over)   Change level button
 
@@ -26,7 +28,11 @@ Tips
   - Jump on an elf's head, or shoot it with a candy cane, to knock it off.
   - Grab a glowing candy cane: Santa fires candy canes at nearby elves by
     himself for 10 seconds. The canes also smash snowballs.
-  - Glowing gifts are powers: heart = life, star = shield, rocket = high jump,
+  - Glowing gifts are powers: heart = life, star = shield, kangaroo = super jump,
     magnet = pulls gifts, snowflake = slows time.
   - The sleigh flies Santa up 15 floors, then needs to recharge.
+  - The Santa Rocket flies for 10 seconds; steer left/right. A parachute
+    lets Santa float down at the end. It recharges for a while after.
+  - Every jump charges the Turbo meter. After 20 jumps you get one giant
+    Turbo Jump, then it charges again.
   - Every so often gifts, lives and candy canes rain down from the sky.

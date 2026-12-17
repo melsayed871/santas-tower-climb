@@ -108,11 +108,8 @@ function press(k, repeat) {
   else if (state === 'over' && (k === 'l' || k === 'escape') && overTimer > 40) state = 'title';
   else if (state === 'over' && (k === 'enter' || k === ' ') && overTimer > 40) start();
   else if (state === 'play' && k === 'p') paused = !paused;
-  else if (state === 'play' && !paused && k === ' ' && !repeat) {
-    const now = performance.now();
-    tapTimes.push(now); if (tapTimes.length > 5) tapTimes.shift();
-    if (tapTimes.length === 5 && now - tapTimes[0] < 1400) { tapTimes = []; callSleigh(); }
-  }
+  else if (state === 'play' && k === 't' && !repeat) useTurbo();
+  else if (state === 'play' && !paused && k === ' ' && !repeat) countJumpTap();
 }
 addEventListener('keydown', e => {
   if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key)) e.preventDefault();
@@ -173,6 +170,7 @@ function fingerUp(e) {
   const f = fingers.get(e.pointerId);
   if (!f) return;
   fingers.delete(e.pointerId);
+  if (f.live && !f.moved && performance.now() - f.t0 < 300) useTurbo(); // a quick tap fires the turbo jump
   updateRunKeys();
 }
 document.addEventListener('pointerup', fingerUp);
@@ -250,12 +248,83 @@ const POWERS = ['heart', 'shield', 'jump', 'magnet', 'slow'];
 const POWER_INFO = {
   heart:  { icon: '❤️', name: 'Extra Life!',  color: '#ff5a6e' },
   shield: { icon: '⭐', name: 'Star Shield!', color: '#ffd84a', dur: 480 },
-  jump:   { icon: '🚀', name: 'Rocket Jump!', color: '#6cf08a', dur: 600 },
+  jump:   { icon: '🦘', name: 'Super Jump!', color: '#6cf08a', dur: 600 },
   magnet: { icon: '🧲', name: 'Gift Magnet!', color: '#7ab8ff', dur: 600 },
   slow:   { icon: '❄️', name: 'Time Freeze!', color: '#bfefff', dur: 480 },
   cane:   { icon: '🍬', name: 'Candy Cane Blaster!', color: '#ff8aa0', dur: 600 }, // 10 s of automatic fire
+  rocket: { icon: '🚀', name: 'Santa Rocket!', color: '#ffb02e', dur: 600 },
 };
-let tapTimes = [], sleigh = null, sleighCD = 0;
+let sleigh = null, sleighCD = 0;
+// quick jumps in a row: 5 calls the sleigh, 10 calls the Santa Rocket
+const STREAK_GAP = 450; // ms allowed between jumps to keep the streak going
+let tapStreak = 0, lastTapAt = 0, streakTimer = null;
+function countJumpTap() {
+  const now = performance.now();
+  tapStreak = now - lastTapAt < STREAK_GAP ? tapStreak + 1 : 1;
+  lastTapAt = now;
+  clearTimeout(streakTimer);
+  if (tapStreak >= 10) { tapStreak = 0; callRocket(); return; }
+  // wait a moment: if no more jumps come, 5 or more calls the sleigh
+  streakTimer = setTimeout(() => {
+    if (tapStreak >= 5 && state === 'play' && !paused) callSleigh();
+    tapStreak = 0;
+  }, STREAK_GAP + 20);
+}
+
+// ---- Santa Rocket: 10 seconds of flying up, steer left and right ----
+const TURBO_NEED = 20; // jumps needed to charge one turbo jump
+let turbo = 0;
+function useTurbo() {
+  if (state !== 'play' || paused || sleigh || rocket || turbo < TURBO_NEED) return;
+  turbo = 0;
+  p.vy = -30; p.ground = false; p.spin = 1; p.chute = 0; p.turboFx = 70;
+  endCombo();
+  shake = 8;
+  for (let i = 0; i < 24; i++) particles.push({ x: p.x + p.w / 2, y: p.y + p.h, vx: (Math.random() - .5) * 8, vy: Math.random() * 3, t: 35, c: i % 2 ? '#ffe27a' : '#7ab8ff' });
+  popups.push({ text: '⚡ TURBO JUMP!', y: 200, t: 80, big: true });
+  beep(200, 2000, 0.5, 'sawtooth', 0.07);
+}
+const ROCKET_TIME = 600;
+let rocket = null, rocketCD = 0;
+function callRocket() {
+  if (rocket || sleigh || state !== 'play') return;
+  if (rocketCD > 0) {
+    popups.push({ text: `🚀 Rocket recharging: ${Math.ceil(rocketCD / 60)}s`, y: 260, t: 60 });
+    if (sleighCD === 0) callSleigh();
+    return;
+  }
+  endCombo();
+  rocket = { t: 0 };
+  powers.rocket = ROCKET_TIME;
+  p.vy = 0; p.ground = false; p.spin = 0;
+  popups.push({ text: '🚀 SANTA ROCKET! 10s', y: 200, t: 110, big: true });
+  beep(120, 900, 0.8, 'sawtooth', 0.06);
+}
+function updateRocket() {
+  const r = rocket; r.t++;
+  powers.rocket = Math.max(0, ROCKET_TIME - r.t);
+  // steer
+  if (left())  { p.vx -= 0.8; p.face = -1; }
+  if (right()) { p.vx += 0.8; p.face = 1; }
+  if (!left() && !right()) p.vx *= 0.9;
+  p.vx = Math.max(-7, Math.min(7, p.vx));
+  p.x += p.vx;
+  if (p.x < WALL) { p.x = WALL; p.vx = 0; }
+  if (p.x + p.w > W - WALL) { p.x = W - WALL - p.w; p.vx = 0; }
+  // climb: speeds up, then holds
+  p.vy = -Math.min(1 + r.t * 0.08, 4.6);
+  p.y += p.vy; p.ground = false; p.spin = 0;
+  const floorNow = Math.max(0, Math.floor((-p.y - p.h) / FLOOR_GAP));
+  if (floorNow > highest) highest = floorNow;
+  // flame
+  particles.push({ x: p.x + p.w / 2 + (Math.random() - .5) * 8, y: p.y + p.h + 30, vx: (Math.random() - .5) * 1.5, vy: 2 + Math.random() * 2, t: 22, c: Math.random() < .5 ? '#ffb02e' : '#ff5a2e' });
+  if (r.t % 20 === 0) beep(90, 70, 0.12, 'sawtooth', 0.025);
+  if (r.t >= ROCKET_TIME) {
+    rocket = null; powers.rocket = 0; rocketCD = LV.sleighCD * 2; invuln = 90;
+    p.vy = -3; p.floor = highest; p.chute = 300; // float down for up to 5 s so you can steer onto a ledge
+    popups.push({ text: 'Rocket done! Land safely 🎅', y: 230, t: 80 });
+  }
+}
 const SHOWER_LENGTH = 270; // each shower lasts 4.5 s; how often depends on the level
 let skyItems = [], nextShower = 2400, showerLeft = 0, showerHearts = 0;
 const SLEIGH_FLOORS = 15;
@@ -264,7 +333,7 @@ const SLEIGH_FLOORS = 15;
 const CANE_FIRE_EVERY = 12; // frames between shots (5 per second)
 let canes = [], shotCD = 0;
 function autoFire() {
-  if (shotCD > 0 || sleigh) return;
+  if (shotCD > 0 || sleigh) return; // the blaster keeps firing during the rocket
   const sx = p.x + p.w / 2, sy = p.y + 12;
   let target = null, bestD = Infinity;
   for (const l of ledges) {
@@ -347,7 +416,7 @@ function collect(it) {
 }
 
 function hurt(dir) {
-  if (invuln > 0 || powers.shield > 0 || sleigh || state !== 'play') return;
+  if (invuln > 0 || powers.shield > 0 || sleigh || rocket || state !== 'play') return;
   hp--; invuln = 100; shake = 12;
   p.vx = dir * 7; p.vy = -7; p.ground = false;
   endCombo();
@@ -364,7 +433,7 @@ function knockElf(l) {
 }
 
 function callSleigh() {
-  if (sleigh) return;
+  if (sleigh || rocket) return;
   if (sleighCD > 0) { popups.push({ text: `🛷 Sleigh recharging: ${Math.ceil(sleighCD / 60)}s`, y: 260, t: 60 }); beep(200, 150, 0.15, 'square', 0.04); return; }
   endCombo();
   sleigh = { t: 0, arrive: 35, dur: 230, y0: p.y, x0: p.x, target: Math.max(highest, p.floor) + SLEIGH_FLOORS };
@@ -406,11 +475,12 @@ function start() {
   camY = -H + 70; scrollSpeed = 0; scrollOn = false;
   highest = 0; combo = 0; comboFloors = 0; comboTimer = 0; bestCombo = 0; score = 0;
   frames = 0; particles = []; popups = []; lastLanding = 0; paused = false;
-  sleigh = null; sleighCD = 0; tapTimes = [];
+  sleigh = null; sleighCD = 0; tapStreak = 0; clearTimeout(streakTimer);
+  rocket = null; rocketCD = 0;
   skyItems = []; nextShower = LV.shower; showerLeft = 0;
   hp = MAX_HP; gifts = 0; elvesStomped = 0; invuln = 0; shake = 0;
-  powers = { shield: 0, jump: 0, magnet: 0, slow: 0, cane: 0 }; snowballs = []; knocked = [];
-  canes = []; shotCD = 0;
+  powers = { shield: 0, jump: 0, magnet: 0, slow: 0, cane: 0, rocket: 0 }; snowballs = []; knocked = [];
+  canes = []; shotCD = 0; turbo = 0;
   if (TOUCH) popups.push({ text: 'Slide ◀ ▶ to run · Swipe ⬆ to jump', y: 300, t: 200 });
   state = 'play';
   beep(300, 900, 0.25, 'triangle');
@@ -430,7 +500,7 @@ function endCombo() {
 function update() {
   frames++;
   let prevBottom = p.y + p.h;
-  if (sleigh) updateSleigh(); else {
+  if (rocket) updateRocket(); else if (sleigh) updateSleigh(); else {
   // horizontal
   if (left())  { p.vx -= ACC * (p.vx > 0 ? 1.6 : 1); p.face = -1; }
   if (right()) { p.vx += ACC * (p.vx < 0 ? 1.6 : 1); p.face = 1; }
@@ -444,10 +514,18 @@ function update() {
     p.ground = false;
     p.spin = sp > 8 ? 1 : 0;
     beep(260 + sp * 30, 700 + sp * 60, 0.12);
+    if (turbo < TURBO_NEED) {
+      turbo++;
+      if (turbo === TURBO_NEED) {
+        popups.push({ text: T('⚡ TURBO READY! Press T', '⚡ TURBO READY! Tap the screen'), y: 230, t: 120, big: true });
+        beep(600, 1800, 0.35, 'triangle', 0.07);
+      }
+    }
     for (let i = 0; i < 6; i++) particles.push({ x: p.x + p.w / 2, y: p.y + p.h, vx: (Math.random() - .5) * 3, vy: -Math.random() * 2, t: 25 });
   }
 
   p.vy += GRAV; if (p.vy > 16) p.vy = 16;
+  if (p.chute > 0) { p.chute--; if (p.vy > 1.8) p.vy = 1.8; }
   p.x += p.vx;
   // walls bounce you back with a little kick
   if (p.x < WALL) { p.x = WALL; if (Math.abs(p.vx) > 3) { p.vx = -p.vx * 0.95; beep(180, 120, 0.06); } else p.vx = 0; }
@@ -459,20 +537,22 @@ function update() {
   if (p.vy >= 0) {
     for (const l of ledges) {
       if (prevBottom <= l.y + 1 && p.y + p.h >= l.y && p.x + p.w > l.x + 4 && p.x < l.x + l.w - 4) {
-        p.y = l.y - p.h; p.vy = 0; p.ground = true; p.spin = 0;
+        p.y = l.y - p.h; p.vy = 0; p.ground = true; p.spin = 0; p.chute = 0;
         land(l.n);
         break;
       }
     }
   }
   if (p.spin) p.spin += 0.35;
+  if (p.turboFx > 0) { p.turboFx--; particles.push({ x: p.x + p.w / 2 + (Math.random() - .5) * 10, y: p.y + p.h, vx: 0, vy: 1, t: 20, c: '#ffe27a' }); }
   }
 
   // power timers
   if (invuln > 0) invuln--;
   if (shake > 0) shake--;
   if (sleighCD > 0 && !sleigh) sleighCD--;
-  for (const k in powers) if (powers[k] > 0) powers[k]--;
+  if (rocketCD > 0 && !rocket) rocketCD--;
+  for (const k in powers) if (k !== 'rocket' && powers[k] > 0) powers[k]--;
   const slow = powers.slow > 0 ? 0.35 : 1;
 
   // gifts, power-ups and elves on each ledge
@@ -494,7 +574,7 @@ function update() {
     const eb = { x: e.x, y: l.y - 24, w: 18, h: 24 };
     if (overlap(pb, eb)) {
       if (p.vy > 0 && prevBottom <= eb.y + 12) { knockElf(l); p.vy = -10; p.ground = false; continue; }
-      if (powers.shield > 0 || sleigh) { knockElf(l); continue; }
+      if (powers.shield > 0 || sleigh || rocket) { knockElf(l); continue; }
       hurt(p.x + p.w / 2 < e.x + 9 ? -1 : 1);
     }
     if (e.thrower && (e.throwT -= slow) <= 0) {
@@ -581,7 +661,7 @@ function update() {
   if (comboTimer > 0 && --comboTimer === 0) endCombo();
 
   // death
-  if (p.y - camY > H + 20 && !sleigh) gameOver('fell');
+  if (p.y - camY > H + 20 && !sleigh && !rocket) gameOver('fell');
 
   for (const q of particles) { q.x += q.vx; q.y += q.vy; q.vy += 0.15; q.t--; }
   particles = particles.filter(q => q.t > 0);
@@ -726,7 +806,16 @@ function drawPlayer() {
     ctx.fillStyle = 'rgba(255,170,60,.7)'; ctx.beginPath(); ctx.arc(cx + (Math.random() - .5) * 6, cy + 22, 4 + Math.random() * 3, 0, 7); ctx.fill();
   }
   if (sleigh) drawReindeerTeam(cx, cy);
-  if (invuln > 0 && !sleigh && Math.floor(frames / 4) % 2) return;
+  if (rocket) drawRocket(cx, cy);
+  if (p.chute > 0 && !p.ground) {
+    ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(cx - 24, cy - 40); ctx.lineTo(cx - 8, cy - 6); ctx.moveTo(cx + 24, cy - 40); ctx.lineTo(cx + 8, cy - 6); ctx.stroke();
+    for (let i = 0; i < 4; i++) {
+      ctx.fillStyle = i % 2 ? '#fff' : '#e0283c';
+      ctx.beginPath(); ctx.moveTo(cx, cy - 40); ctx.arc(cx, cy - 40, 26, Math.PI + i * Math.PI / 4, Math.PI + (i + 1) * Math.PI / 4); ctx.closePath(); ctx.fill();
+    }
+  }
+  if (invuln > 0 && !sleigh && !rocket && Math.floor(frames / 4) % 2) return;
   ctx.save(); ctx.translate(cx, cy);
   if (p.spin) ctx.rotate(p.spin * p.face);
   ctx.scale(p.face, 1);
@@ -759,6 +848,25 @@ function drawPlayer() {
   ctx.beginPath(); ctx.arc(-14, -26, 3.5, 0, 7); ctx.fill();
   ctx.restore();
   if (sleigh) drawSleigh(cx, cy);
+}
+
+function drawRocket(cx, cy) {
+  ctx.save(); ctx.translate(cx, cy + 6);
+  const wob = Math.sin(frames * 0.6) * 1.5;
+  // flame
+  const fl = 18 + Math.random() * 10;
+  ctx.fillStyle = '#ffb02e'; ctx.beginPath(); ctx.moveTo(-8, 40); ctx.quadraticCurveTo(wob, 40 + fl * 1.4, 8, 40); ctx.fill();
+  ctx.fillStyle = '#fff3a0'; ctx.beginPath(); ctx.moveTo(-4, 40); ctx.quadraticCurveTo(wob, 40 + fl * 0.8, 4, 40); ctx.fill();
+  // fins
+  ctx.fillStyle = '#b3121f';
+  ctx.beginPath(); ctx.moveTo(-10, 24); ctx.lineTo(-20, 42); ctx.lineTo(-10, 38); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(10, 24); ctx.lineTo(20, 42); ctx.lineTo(10, 38); ctx.fill();
+  // body with candy stripes and a window
+  ctx.fillStyle = '#f4f7ff'; roundRect(-10, 6, 20, 36, 6); ctx.fill();
+  ctx.fillStyle = '#e0283c'; for (let y = 10; y < 40; y += 10) ctx.fillRect(-10, y, 20, 4);
+  ctx.fillStyle = '#7ab8ff'; ctx.beginPath(); ctx.arc(0, 22, 3.5, 0, 7); ctx.fill();
+  ctx.fillStyle = '#5a6577'; roundRect(-11, 38, 22, 5, 2); ctx.fill();
+  ctx.restore();
 }
 
 function drawSleigh(cx, cy) {
@@ -811,6 +919,14 @@ function drawHUD() {
   ctx.font = '13px -apple-system, sans-serif'; ctx.fillStyle = '#bcd';
   ctx.fillText(`Score ${score + highest * 10}   Best ${best}`, WALL + 10, 48);
   ctx.fillStyle = LV.color; ctx.font = 'bold 12px -apple-system, sans-serif'; ctx.fillText(LV.name, WALL + 10, 88);
+  // turbo meter: fills with every jump
+  const ready = turbo >= TURBO_NEED;
+  ctx.fillStyle = 'rgba(0,0,0,.45)'; roundRect(WALL + 10, 96, 104, 12, 6); ctx.fill();
+  ctx.fillStyle = ready ? (Math.floor(frames / 8) % 2 ? '#ffe27a' : '#ffb02e') : '#7ab8ff';
+  roundRect(WALL + 12, 98, 100 * turbo / TURBO_NEED, 8, 4); ctx.fill();
+  ctx.textAlign = 'left'; ctx.font = 'bold 12px -apple-system, sans-serif';
+  ctx.fillStyle = ready ? '#ffe27a' : '#cfe0f5';
+  ctx.fillText(ready ? T('⚡ TURBO! press T', '⚡ TURBO! tap') : `⚡ ${turbo}/${TURBO_NEED}`, WALL + 120, 107);
   // lives (hearts), gift counter, speed
   ctx.textAlign = 'right'; ctx.font = '16px -apple-system, sans-serif';
   let hearts = '';
@@ -824,10 +940,19 @@ function drawHUD() {
   ctx.fillText(sleigh ? '🛷 Flying!' : sleighCD > 0 ? `🛷 ${Math.ceil(sleighCD / 60)}s` : T('🛷 Ready: tap Space ×5', '🛷 Ready: swipe up ×5'), W - WALL - 10, 84);
   ctx.fillStyle = showerLeft > 0 ? '#ffe27a' : '#bcd';
   ctx.fillText(showerLeft > 0 ? '🎁 Gift shower!' : `🎁 Shower in ${Math.ceil((nextShower - frames) / 60)}s`, W - WALL - 10, 102);
+  ctx.fillStyle = rocketCD > 0 || rocket ? '#bcd' : '#ffb02e';
+  ctx.fillText(rocket ? '🚀 Flying!' : rocketCD > 0 ? `🚀 ${Math.ceil(rocketCD / 60)}s` : T('🚀 Ready: tap Space ×10', '🚀 Ready: swipe up ×10'), W - WALL - 10, 120);
+  if (tapStreak >= 2 && performance.now() - lastTapAt < STREAK_GAP) {
+    ctx.textAlign = 'center'; ctx.font = 'bold 18px -apple-system, sans-serif';
+    ctx.fillStyle = tapStreak >= 5 ? '#ffb02e' : '#fff';
+    ctx.fillText(`${tapStreak} ${tapStreak >= 5 ? '🛷' : ''}  …  10 = 🚀`, W / 2, 150);
+  }
   // active powers along the bottom
-  let px = WALL + 10;
-  for (const k of ['cane', 'shield', 'jump', 'magnet', 'slow']) {
+  let px = WALL + 10, rowY = 0;
+  for (const k of ['rocket', 'cane', 'shield', 'jump', 'magnet', 'slow']) {
     if (powers[k] <= 0) continue;
+    if (px + 76 > W - WALL) { px = WALL + 10; rowY -= 30; }
+    ctx.save(); ctx.translate(0, rowY);
     const info = POWER_INFO[k];
     ctx.fillStyle = 'rgba(0,0,0,.5)'; roundRect(px, H - safeTop - safeBottom - 34, 76, 24, 6); ctx.fill();
     ctx.textAlign = 'left'; ctx.font = '15px -apple-system, sans-serif';
@@ -835,6 +960,7 @@ function drawHUD() {
     ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.fillRect(px + 28, H - safeTop - safeBottom - 25, 42, 6);
     ctx.fillStyle = info.color; ctx.fillRect(px + 28, H - safeTop - safeBottom - 25, 42 * powers[k] / info.dur, 6);
     px += 81;
+    ctx.restore();
   }
   // combo meter
   if (comboTimer > 0) {
@@ -893,8 +1019,9 @@ function drawTitle() {
     [`🎁 Collect gifts. Every ${LV.giftsPerLife} gifts = +1 life`, '#bcd'],
     ['Elves hurt Santa. 5 hits and he is out!', '#bcd'],
     ['Jump on elves\' heads to knock them off.', '#bcd'],
-    ['Glowing gifts give powers: ❤️ ⭐ 🚀 🧲 ❄️', '#bcd'],
-    [T('🛷 Tap SPACE 5 times fast: the reindeer fly Santa up!', '🛷 Swipe up 5 times fast: the reindeer fly Santa up!'), '#ffd0d0'],
+    ['Glowing gifts give powers: ❤️ ⭐ 🦘 🧲 ❄️ 🍬', '#bcd'],
+    [T('🛷 Tap SPACE 5x fast = sleigh   🚀 10x = Santa Rocket!', '🛷 Swipe up 5x fast = sleigh   🚀 10x = Santa Rocket!'), '#ffd0d0'],
+    [T('⚡ Every 20 jumps charge a TURBO JUMP: press T!', '⚡ Every 20 jumps charge a TURBO JUMP: tap!'), '#cfe0f5'],
     [`Every ${LV.shower / 60}s gifts & lives rain down from the sky!`, '#ffd0d0'],
     ['🍬 Grab a candy cane: Santa auto-fires at elves for 10s!', '#ffb3c4'],
   ];

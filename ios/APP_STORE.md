@@ -41,8 +41,10 @@ Christmas is in trouble! Help Santa climb the giant icy tower before the night i
 • Chain big jumps across many floors for huge combo points.
 • Collect gifts to win back lives.
 • Watch out for the grumpy elves! Five hits and Santa is out. Stomp them, or grab a Candy Cane Blaster and Santa knocks them off automatically for 10 seconds.
-• Grab glowing power-ups: Star Shield, Rocket Jump, Gift Magnet, Time Freeze and Extra Life.
+• Grab glowing power-ups: Star Shield, Super Jump, Gift Magnet, Time Freeze and Extra Life.
 • Swipe up five times fast to call the reindeer sleigh and fly up 15 floors!
+• Swipe up ten times fast to ride the Santa Rocket for 10 seconds!
+• Every 20 jumps charge a Turbo Jump: tap for one giant leap.
 • Every so often a shower of gifts, lives and candy canes falls from the sky.
 • Three levels: Easy, Medium and Hard. Can you beat your best score on each?
 
