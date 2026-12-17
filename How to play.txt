@@ -40,8 +40,8 @@ Tips
 TWO WAYS TO PLAY (pick on the start screen under PLAY MODE)
   Tower Climb  - climb the icy tower as high as you can.
                  Levels: Kids (super easy), Easy, Medium, Hard.
-                 On Kids and Easy, if Santa falls a snow cloud bounces him
-                 back up (costs 1 heart).
+                 If Santa falls off the bottom, a snow cloud bounces him
+                 back up for 1 heart. The game ends when the hearts run out.
   Super Santa  - run to the right through 15 levels in 5 worlds.
                  Jump on elves, penguins and snowmen. Hit gift blocks from
                  below. Touch the star poles to save your spot. Slide down

@@ -809,7 +809,7 @@ function update() {
 
   // death
   if (p.y - camY > H + 20 && !sleigh && !rocket) {
-    if (LV.rescue && hp > 1) { // Kids and Easy: a snow cloud bounces Santa back up, for one heart
+    if (hp > 1) { // on every level a snow cloud bounces Santa back up, for one heart; the game ends only on the last heart
       hp--; p.y = camY + H - 40; p.vy = -24; p.vx = 0; p.ground = false; p.spin = 1; invuln = 150; p.cloud = 50;
       popups.push({ text: `☁️ Cloud rescue! ${hp} ❤️ left`, y: 230, t: 100, big: true });
       beep(300, 1200, 0.4, 'sine', 0.07);
@@ -1230,7 +1230,7 @@ function drawTitle() {
   drawStartButton(LV.color);
   const best1 = +store.get('santa-best-' + level) || 0;
   ctx.textAlign = 'center'; ctx.fillStyle = '#a9c4e6';
-  fitText((best1 ? `🏆 Best on ${LV.name}: ${best1}` : `No best score on ${LV.name} yet`) + (LV.rescue ? '  ·  ☁️ cloud rescue on' : ''), W / 2, 474 + oy, W - 48, 13, 600);
+  fitText((best1 ? `🏆 Best on ${LV.name}: ${best1}` : `No best score on ${LV.name} yet`) + '  ·  ☁️ falls cost 1 ❤️', W / 2, 474 + oy, W - 48, 13, 600);
   const help = [
     [T('← → run  ·  Space jump  ·  🛷 Space ×5  ·  🚀 Space ×10', '👆 Slide to run · Swipe ⬆ jump · ×5 🛷 · ×10 🚀'), '#fff'],
     ['🎁 Gifts = lives  ·  Jump on elves  ·  Glowing gifts = powers', 'rgba(200,215,240,.85)'],
