@@ -12,7 +12,6 @@ Levels: pick Easy, Medium or Hard on the start screen.
 Controls (keyboard)            Controls (phone - no buttons, just your finger)
   Left / Right arrows - run      Slide finger left / right anywhere - run
   Space or Up - jump             Swipe up - jump
-  X - shoot candy cane           Tap the screen - shoot candy cane
   Tap Space 5x - sleigh          Swipe up 5 times fast - sleigh
   P - pause                      II button - pause
   L - change level (game over)   Change level button
@@ -25,7 +24,8 @@ Tips
   - Collect gifts to earn extra lives.
   - Elves take a life. 5 hits and the game is over.
   - Jump on an elf's head, or shoot it with a candy cane, to knock it off.
-  - Grab glowing candy canes for 8 shots each. Canes also smash snowballs.
+  - Grab a glowing candy cane: Santa fires candy canes at nearby elves by
+    himself for 10 seconds. The canes also smash snowballs.
   - Glowing gifts are powers: heart = life, star = shield, rocket = high jump,
     magnet = pulls gifts, snowflake = slows time.
   - The sleigh flies Santa up 15 floors, then needs to recharge.

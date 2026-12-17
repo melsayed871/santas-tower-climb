@@ -108,7 +108,6 @@ function press(k, repeat) {
   else if (state === 'over' && (k === 'l' || k === 'escape') && overTimer > 40) state = 'title';
   else if (state === 'over' && (k === 'enter' || k === ' ') && overTimer > 40) start();
   else if (state === 'play' && k === 'p') paused = !paused;
-  else if (state === 'play' && (k === 'x' || k === 'f') && !repeat) shoot();
   else if (state === 'play' && !paused && k === ' ' && !repeat) {
     const now = performance.now();
     tapTimes.push(now); if (tapTimes.length > 5) tapTimes.shift();
@@ -174,7 +173,6 @@ function fingerUp(e) {
   const f = fingers.get(e.pointerId);
   if (!f) return;
   fingers.delete(e.pointerId);
-  if (f.live && !f.moved && performance.now() - f.t0 < 300 && state === 'play' && !paused) shoot();
   updateRunKeys();
 }
 document.addEventListener('pointerup', fingerUp);
@@ -255,22 +253,37 @@ const POWER_INFO = {
   jump:   { icon: '🚀', name: 'Rocket Jump!', color: '#6cf08a', dur: 600 },
   magnet: { icon: '🧲', name: 'Gift Magnet!', color: '#7ab8ff', dur: 600 },
   slow:   { icon: '❄️', name: 'Time Freeze!', color: '#bfefff', dur: 480 },
+  cane:   { icon: '🍬', name: 'Candy Cane Blaster!', color: '#ff8aa0', dur: 600 }, // 10 s of automatic fire
 };
 let tapTimes = [], sleigh = null, sleighCD = 0;
 const SHOWER_LENGTH = 270; // each shower lasts 4.5 s; how often depends on the level
 let skyItems = [], nextShower = 2400, showerLeft = 0, showerHearts = 0;
 const SLEIGH_FLOORS = 15;
-const CANES_PER_PICKUP = 8, MAX_AMMO = 40;
-let ammo = 0, canes = [], shotCD = 0, shownCaneHelp = false, noAmmoAt = -999;
-function shoot() {
-  if (state !== 'play' || paused || sleigh || shotCD > 0) return;
-  if (ammo <= 0) {
-    if (frames - noAmmoAt > 120) { noAmmoAt = frames; popups.push({ text: 'No candy canes! Find a 🍬 to collect', y: 260, t: 50 }); beep(150, 120, 0.1, 'square', 0.04); }
-    return;
+// Candy Cane Blaster: while it is on, Santa fires by himself.
+// He aims at the closest elf near his height; with none around he fires the way he faces.
+const CANE_FIRE_EVERY = 12; // frames between shots (5 per second)
+let canes = [], shotCD = 0;
+function autoFire() {
+  if (shotCD > 0 || sleigh) return;
+  const sx = p.x + p.w / 2, sy = p.y + 12;
+  let target = null, bestD = Infinity;
+  for (const l of ledges) {
+    if (!l.elf) continue;
+    const ey = l.y - 12, ex = l.elf.x + 9;
+    if (Math.abs(ey - sy) > 110 || ey - camY < 0 || ey - camY > H) continue; // about one floor up or down
+    const d = Math.hypot(ex - sx, (ey - sy) * 1.5);
+    if (d < bestD) { bestD = d; target = { x: ex, y: ey }; }
   }
-  ammo--; shotCD = 10;
-  canes.push({ x: p.x + p.w / 2 + p.face * 14, y: p.y + 12, vx: p.face * 10 + p.vx * 0.3, rot: 0 });
-  beep(1100, 600, 0.1, 'square', 0.05);
+  const dir = target ? (target.x >= sx ? 1 : -1) : p.face;
+  if (target) p.face = dir;
+  let vx = dir * 11, vy = 0;
+  if (target) { // fly straight at the elf, even up or down a floor
+    const dx = target.x - (sx + dir * 14), dy = target.y - sy, len = Math.hypot(dx, dy) || 1;
+    vx = dx / len * 11; vy = dy / len * 11;
+  }
+  canes.push({ x: sx + dir * 14, y: sy, vx, vy, rot: 0 });
+  shotCD = CANE_FIRE_EVERY;
+  beep(1100, 600, 0.07, 'square', 0.035);
 }
 let hp, gifts, elvesStomped, invuln, powers, snowballs, knocked, deathReason, shake;
 
@@ -317,9 +330,8 @@ function collect(it) {
     return;
   }
   if (it.type === 'cane') {
-    ammo = Math.min(ammo + CANES_PER_PICKUP, MAX_AMMO);
-    popups.push({ text: `🍬 +${CANES_PER_PICKUP} Candy Canes!`, y: 200, t: 90, big: true });
-    if (!shownCaneHelp) { shownCaneHelp = true; popups.push({ text: T('Press X to shoot elves', 'Tap the screen to shoot elves'), y: 232, t: 150 }); }
+    powers.cane = POWER_INFO.cane.dur;
+    popups.push({ text: '🍬 Candy Cane Blaster! 10s', y: 200, t: 100, big: true });
     beep(700, 1500, 0.3, 'triangle', 0.08);
     return;
   }
@@ -397,8 +409,8 @@ function start() {
   sleigh = null; sleighCD = 0; tapTimes = [];
   skyItems = []; nextShower = LV.shower; showerLeft = 0;
   hp = MAX_HP; gifts = 0; elvesStomped = 0; invuln = 0; shake = 0;
-  powers = { shield: 0, jump: 0, magnet: 0, slow: 0 }; snowballs = []; knocked = [];
-  ammo = 0; canes = []; shotCD = 0; noAmmoAt = -999;
+  powers = { shield: 0, jump: 0, magnet: 0, slow: 0, cane: 0 }; snowballs = []; knocked = [];
+  canes = []; shotCD = 0;
   if (TOUCH) popups.push({ text: 'Slide ◀ ▶ to run · Swipe ⬆ to jump', y: 300, t: 200 });
   state = 'play';
   beep(300, 900, 0.25, 'triangle');
@@ -531,8 +543,9 @@ function update() {
   }
   // flying candy canes knock elves off and smash snowballs
   if (shotCD > 0) shotCD--;
+  if (powers.cane > 0 && state === 'play') autoFire();
   for (const c of canes) {
-    c.x += c.vx; c.rot += 0.45 * Math.sign(c.vx);
+    c.x += c.vx; c.y += c.vy || 0; c.rot += 0.45 * Math.sign(c.vx || 1);
     const cb = { x: c.x - 7, y: c.y - 7, w: 14, h: 14 };
     for (const l of ledges) {
       if (l.elf && overlap(cb, { x: l.elf.x, y: l.y - 24, w: 18, h: 24 })) {
@@ -542,7 +555,7 @@ function update() {
       }
     }
     for (const s of snowballs) if (!s.dead && overlap(cb, { x: s.x - 5, y: s.y - 5, w: 10, h: 10 })) { s.dead = c.dead = true; }
-    if (c.x < WALL || c.x > W - WALL) c.dead = true;
+    if (c.x < WALL || c.x > W - WALL || c.y - camY < -20 || c.y - camY > H + 20) c.dead = true;
   }
   canes = canes.filter(c => !c.dead);
   snowballs = snowballs.filter(s => !s.dead);
@@ -798,9 +811,6 @@ function drawHUD() {
   ctx.font = '13px -apple-system, sans-serif'; ctx.fillStyle = '#bcd';
   ctx.fillText(`Score ${score + highest * 10}   Best ${best}`, WALL + 10, 48);
   ctx.fillStyle = LV.color; ctx.font = 'bold 12px -apple-system, sans-serif'; ctx.fillText(LV.name, WALL + 10, 88);
-  drawCane(WALL + 16, 104, 0, 0.9);
-  ctx.textAlign = 'left'; ctx.fillStyle = ammo ? '#fff' : '#789'; ctx.font = 'bold 13px -apple-system, sans-serif';
-  ctx.fillText(ammo ? `× ${ammo}  ${T('(X to shoot)', '(tap to shoot)')}` : '× 0', WALL + 26, 109);
   // lives (hearts), gift counter, speed
   ctx.textAlign = 'right'; ctx.font = '16px -apple-system, sans-serif';
   let hearts = '';
@@ -816,14 +826,15 @@ function drawHUD() {
   ctx.fillText(showerLeft > 0 ? '🎁 Gift shower!' : `🎁 Shower in ${Math.ceil((nextShower - frames) / 60)}s`, W - WALL - 10, 102);
   // active powers along the bottom
   let px = WALL + 10;
-  for (const k of ['shield', 'jump', 'magnet', 'slow']) {
+  for (const k of ['cane', 'shield', 'jump', 'magnet', 'slow']) {
     if (powers[k] <= 0) continue;
     const info = POWER_INFO[k];
-    ctx.fillStyle = 'rgba(0,0,0,.5)'; roundRect(px, H - safeTop - safeBottom - 34, 84, 24, 6); ctx.fill();
-    ctx.textAlign = 'left'; ctx.font = '15px -apple-system, sans-serif'; ctx.fillText(info.icon, px + 5, H - safeTop - safeBottom - 17);
-    ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.fillRect(px + 28, H - safeTop - safeBottom - 25, 50, 6);
-    ctx.fillStyle = info.color; ctx.fillRect(px + 28, H - safeTop - safeBottom - 25, 50 * powers[k] / info.dur, 6);
-    px += 90;
+    ctx.fillStyle = 'rgba(0,0,0,.5)'; roundRect(px, H - safeTop - safeBottom - 34, 76, 24, 6); ctx.fill();
+    ctx.textAlign = 'left'; ctx.font = '15px -apple-system, sans-serif';
+    if (k === 'cane') drawCane(px + 13, H - safeTop - safeBottom - 22, 0, 0.9); else ctx.fillText(info.icon, px + 5, H - safeTop - safeBottom - 17);
+    ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.fillRect(px + 28, H - safeTop - safeBottom - 25, 42, 6);
+    ctx.fillStyle = info.color; ctx.fillRect(px + 28, H - safeTop - safeBottom - 25, 42 * powers[k] / info.dur, 6);
+    px += 81;
   }
   // combo meter
   if (comboTimer > 0) {
@@ -885,7 +896,7 @@ function drawTitle() {
     ['Glowing gifts give powers: ❤️ ⭐ 🚀 🧲 ❄️', '#bcd'],
     [T('🛷 Tap SPACE 5 times fast: the reindeer fly Santa up!', '🛷 Swipe up 5 times fast: the reindeer fly Santa up!'), '#ffd0d0'],
     [`Every ${LV.shower / 60}s gifts & lives rain down from the sky!`, '#ffd0d0'],
-    [T('🍬 Grab candy canes, then press X to shoot elves!', '🍬 Grab candy canes, then tap to shoot elves!'), '#ffb3c4'],
+    ['🍬 Grab a candy cane: Santa auto-fires at elves for 10s!', '#ffb3c4'],
   ];
   ctx.font = '14px -apple-system, sans-serif';
   help.forEach(([txt, c], i) => { ctx.fillStyle = c; ctx.fillText(txt, W / 2, 335 + oy + i * 27); });

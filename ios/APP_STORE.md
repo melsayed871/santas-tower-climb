@@ -32,7 +32,7 @@ Go to https://appstoreconnect.apple.com → **Apps → + → New App**:
 Climb, jump & beat the elves!
 
 **Promotional text** (max 170 characters):
-Help Santa climb the icy tower before Christmas! Swipe to jump, grab gifts, throw candy canes at naughty elves and call the reindeer sleigh.
+Help Santa climb the icy tower before Christmas! Swipe to jump, grab gifts, blast naughty elves with candy canes and call the reindeer sleigh.
 
 **Description:**
 Christmas is in trouble! Help Santa climb the giant icy tower before the night is over.
@@ -40,7 +40,7 @@ Christmas is in trouble! Help Santa climb the giant icy tower before the night i
 • Slide your finger to run and swipe up to jump. The faster Santa runs, the higher he jumps.
 • Chain big jumps across many floors for huge combo points.
 • Collect gifts to win back lives.
-• Watch out for the grumpy elves! Five hits and Santa is out. Stomp them or knock them off with candy canes.
+• Watch out for the grumpy elves! Five hits and Santa is out. Stomp them, or grab a Candy Cane Blaster and Santa knocks them off automatically for 10 seconds.
 • Grab glowing power-ups: Star Shield, Rocket Jump, Gift Magnet, Time Freeze and Extra Life.
 • Swipe up five times fast to call the reindeer sleigh and fly up 15 floors!
 • Every so often a shower of gifts, lives and candy canes falls from the sky.
