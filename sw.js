@@ -1,5 +1,5 @@
 // Keeps the game playable offline once it has been opened.
-const CACHE = 'santa-climb-v7';
+const CACHE = 'santa-climb-v8';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {

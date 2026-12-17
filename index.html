@@ -186,7 +186,8 @@ cv.addEventListener('pointerdown', e => {
     const b = LEVEL_BTNS.find(b => inRect(pt, b));
     if (b) { setLevel(b.k); start(); }
   } else if (state === 'over' && overTimer > 40) {
-    if (inRect(pt, CHANGE_BTN)) state = 'title'; else start();
+    if (inRect(pt, PLAY_BTN)) start();
+    else if (inRect(pt, CHANGE_BTN)) state = 'title';
   } else if (paused) paused = false;
 });
 document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
@@ -221,12 +222,14 @@ function setLevel(k) {
 }
 // buttons drawn on the canvas
 const LEVEL_BTNS = LEVEL_KEYS.map((k, i) => ({ k, x: 45 + i * 135, y: 160, w: 120, h: 66 }));
-const CHANGE_BTN = { x: W / 2 - 95, y: 470, w: 190, h: 42 };
+const PLAY_BTN = { x: W / 2 - 110, y: 404, w: 220, h: 56 };
+const CHANGE_BTN = { x: W / 2 - 95, y: 474, w: 190, h: 42 };
 // title and game-over layouts are designed for a 640-tall screen; centre them on taller ones
 const offY = () => Math.round((H - 640) / 2);
 function layoutButtons() {
   for (const b of LEVEL_BTNS) b.y = 160 + offY();
-  CHANGE_BTN.y = 470 + offY();
+  PLAY_BTN.y = 404 + offY();
+  CHANGE_BTN.y = 474 + offY();
 }
 fitScreen(); layoutButtons();
 const inRect = (pt, b) => pt.x >= b.x && pt.x <= b.x + b.w && pt.y >= b.y && pt.y <= b.y + b.h;
@@ -1063,8 +1066,16 @@ function draw() {
       [`🎁 ${gifts} gifts collected   ·   ${elvesStomped} elves stomped`, 16, '#fff'],
       [`Score ${finalScore}`, 22, '#ffe27a'],
       [`${LV.name}   ·   Best combo ${bestCombo} floors   ·   Best ${best}`, 14, '#bcd'],
-      [T('Press SPACE to play again', 'Tap to play again'), 18, '#cfe9ff'],
     ]);
+    // big Play again button (gently pulsing once it can be pressed)
+    const pb = PLAY_BTN, live = overTimer > 40, pulse = live ? 1 + Math.sin(overTimer * 0.12) * 0.03 : 1;
+    ctx.save(); ctx.translate(pb.x + pb.w / 2, pb.y + pb.h / 2); ctx.scale(pulse, pulse);
+    ctx.globalAlpha = live ? 1 : 0.5;
+    ctx.fillStyle = '#2fb36b'; roundRect(-pb.w / 2, -pb.h / 2, pb.w, pb.h, 14); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 24px -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('▶  PLAY AGAIN', 0, 1);
+    ctx.textBaseline = 'alphabetic'; ctx.restore();
     const b = CHANGE_BTN;
     ctx.fillStyle = 'rgba(255,255,255,.1)'; roundRect(b.x, b.y, b.w, b.h, 10); ctx.fill();
     ctx.strokeStyle = LV.color; ctx.lineWidth = 2; ctx.stroke();
