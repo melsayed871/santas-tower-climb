@@ -57,6 +57,7 @@ const GRAV = 0.62, ACC = 0.55, FRICTION = 0.88, MAX_VX = 10;
 // ---------- sound ----------
 let ac = null;
 function unlockAudio() {
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} // iPhone: play sound even with the silent switch on
   try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); } catch (e) {}
   if (state === 'title' && window.Music && Music.name !== 'title') Music.play('title'); // music can only start after a tap or key
 }
@@ -115,7 +116,8 @@ function press(k, repeat) {
   }
   if (state === 'play' && mode === 'super') {
     if (k === 'p') { paused = !paused; paused ? Music.pause() : Music.resume(); }
-    else if ((k === 'x' || k === 'f') && !repeat && !paused) SS.tap();
+    else if ((k === 't' || k === 'x') && !repeat && !paused) SS.tap();
+    else if (k === ' ' && !repeat && !paused) countJumpTap();
     return;
   }
   if (state === 'title') {
@@ -318,10 +320,10 @@ function countJumpTap() {
   tapStreak = now - lastTapAt < STREAK_GAP ? tapStreak + 1 : 1;
   lastTapAt = now;
   clearTimeout(streakTimer);
-  if (tapStreak >= 10) { tapStreak = 0; callRocket(); return; }
+  if (tapStreak >= 10) { tapStreak = 0; mode === 'super' ? SS.ride('rocket') : callRocket(); return; }
   // wait a moment: if no more jumps come, 5 or more calls the sleigh
   streakTimer = setTimeout(() => {
-    if (tapStreak >= 5 && state === 'play' && !paused) callSleigh();
+    if (tapStreak >= 5 && state === 'play' && !paused) mode === 'super' ? SS.ride('sleigh') : callSleigh();
     tapStreak = 0;
   }, STREAK_GAP + 20);
 }
@@ -863,6 +865,22 @@ function roundRect(x, y, w, h, r) {
 }
 
 // Santa
+// Super Santa reuses the tower's art: draw Santa / an item from a stand-in state (o) in world coordinates
+function drawSantaFor(o, fr) {
+  const sv = { p, camY, powers, invuln, sleigh, rocket, frames };
+  p = { x: o.x, y: o.y, w: o.w, h: o.h, face: o.face, vx: o.vx, ground: o.ground, spin: o.spin || 0, cloud: 0, chute: o.chute || 0 };
+  camY = 0; frames = fr; invuln = o.invuln; powers = o.powers; sleigh = o.sleigh || null; rocket = o.rocket || null;
+  try { drawPlayer(); } finally { ({ p, camY, powers, invuln, sleigh, rocket, frames } = sv); }
+}
+function drawVehicleFor(kind, cx, cy, fr, part) {
+  const sv = [sleigh, frames]; frames = fr; sleigh = { t: 99, arrive: 1 };
+  try {
+    if (kind === 'rocket') { if (part === 'back') drawRocket(cx, cy); }
+    else if (part === 'back') drawReindeerTeam(cx, cy); else drawSleigh(cx, cy);
+  } finally { sleigh = sv[0]; frames = sv[1]; }
+}
+function drawItemFor(it, fr) { const sv = [camY, frames]; camY = 0; frames = fr; try { drawItem(it); } finally { camY = sv[0]; frames = sv[1]; } }
+
 function drawPlayer() {
   if (p.cloud > 0) {
     const cx = p.x + p.w / 2, cy = p.y + p.h + 10 - camY + (50 - p.cloud) * 2;

@@ -57,7 +57,8 @@
 
   function ctx() {
     if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
-    if (!master) { master = ac.createGain(); master.gain.value = 0.11; master.connect(ac.destination); }
+    if (!master) { master = ac.createGain(); master.gain.value = 0.16; master.connect(ac.destination); }
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
     if (ac.state !== 'running') ac.resume();
     return ac;
   }
