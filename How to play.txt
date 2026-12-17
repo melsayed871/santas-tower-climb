@@ -36,3 +36,19 @@ Tips
   - Every jump charges the Turbo meter. After 20 jumps you get one giant
     Turbo Jump, then it charges again.
   - Every so often gifts, lives and candy canes rain down from the sky.
+
+TWO WAYS TO PLAY (pick on the start screen under PLAY MODE)
+  Tower Climb  - climb the icy tower as high as you can.
+                 Levels: Kids (super easy), Easy, Medium, Hard.
+                 On Kids and Easy, if Santa falls a snow cloud bounces him
+                 back up (costs 1 heart).
+  Super Santa  - run to the right through 9 levels in 3 worlds
+                 (Snowy Village, Candy Forest, Northern Lights).
+                 Jump on elves, penguins and snowmen. Hit gift blocks from
+                 below. Touch the star poles to save your spot. Slide down
+                 the chimney at the end to finish. Finishing a level unlocks
+                 the next one. Collect presents to earn up to 3 stars.
+  Super Santa controls:  Keyboard: arrows run, Space/Up jump (hold = higher),
+                         X throw candy canes.  Phone: slide to run, swipe up
+                         to jump, tap to throw candy canes.
+  Music: tap the note button on the start screen (or press M) to turn it off/on.
