@@ -266,7 +266,7 @@ const LEVEL_BTNS = LEVEL_KEYS.map((k, i) => ({ k, x: 28 + i * 108, y: 300, w: 10
 // play modes: the tower climb, or Super Santa (side-scrolling levels)
 let mode = store.get('santa-mode') === 'super' ? 'super' : 'tower';
 const MODE_BTNS = [{ m: 'tower', x: 28, y: 104, w: 208, h: 46 }, { m: 'super', x: 244, y: 104, w: 208, h: 46 }];
-const SS_BTNS = Array.from({ length: 9 }, (_, i) => ({ i, x: 28 + (i % 3) * 144, y: 300 + Math.floor(i / 3) * 50, w: 136, h: 42 }));
+const SS_BTNS = Array.from({ length: SS.LEVELS.length }, (_, i) => ({ i, x: 28 + (i % 3) * 144, y: 300 + Math.floor(i / 3) * 37, w: 136, h: 33 }));
 const MUSIC_BTN = { x: W - 54, y: 14, w: 40, h: 34 };
 const HERO_BTNS = Heroes.LIST.map((h, i) => ({ id: h.id, x: 18 + i * 90, y: 180, w: 84, h: 84 }));
 let pressedStart = 0;
@@ -316,9 +316,9 @@ function layoutButtons() {
   for (const b of MODE_BTNS) b.y = 104 + offY();
   for (const b of HERO_BTNS) b.y = 180 + offY();
   for (const b of LEVEL_BTNS) b.y = 300 + offY();
-  for (const b of SS_BTNS) b.y = 300 + Math.floor(b.i / 3) * 50 + offY();
+  for (const b of SS_BTNS) b.y = 300 + Math.floor(b.i / 3) * 37 + offY();
   MUSIC_BTN.y = 14 + safeTop;
-  START_BTN.y = (mode === 'super' ? 456 : 386) + offY();
+  START_BTN.y = (mode === 'super' ? 488 : 386) + offY(); START_BTN.h = mode === 'super' ? 50 : 60;
   PLAY_BTN.y = 404 + offY();
   CHANGE_BTN.y = 474 + offY();
 }
@@ -1161,7 +1161,7 @@ function drawStartButton(color) {
   ctx.save(); ctx.translate(b.x + b.w / 2, b.y + b.h / 2); ctx.scale(pulse, pulse); ctx.translate(-b.x - b.w / 2, -b.y - b.h / 2);
   const p = button3d(b.x, b.y, b.w, b.h, 18, '#7dff9e', '#1f9a4a', { depth: 7, shine: true, pressed: pressedStart > 0, side: '#0f5a2a' });
   ctx.textAlign = 'center'; ctx.font = 'bold 26px -apple-system, sans-serif';
-  text3d('▶  START', b.x + b.w / 2, b.y + 39 + p, '#fff');
+  text3d('▶  START', b.x + b.w / 2, b.y + b.h * 0.65 + p, '#fff');
   ctx.restore();
   if (!TOUCH) { ctx.font = '11px -apple-system, sans-serif'; ctx.fillStyle = '#9fc3e6'; ctx.textAlign = 'center'; ctx.fillText('or press SPACE', W / 2, b.y + b.h + 20); }
 }
@@ -1171,21 +1171,25 @@ function drawSuperSelect(oy) {
     const L = SS.LEVELS[b.i], Wd = SS.WORLDS[L.w], open = b.i < u, sel = b.i === ssLevel;
     const p = button3d(b.x, b.y, b.w, b.h, 10, open ? Wd.sky[0] : '#3a4560', open ? Wd.sky[1] : '#1e2638', { sel, depth: 4 });
     ctx.textAlign = 'left';
-    ctx.fillStyle = open ? (L.w === 2 ? '#fff' : '#14213d') : '#6b7590'; ctx.font = 'bold 14px -apple-system, sans-serif';
-    ctx.fillText(open ? `${L.w + 1}-${b.i % 3 + 1}` : '🔒', b.x + 9, b.y + 18 + p);
-    ctx.font = '11px -apple-system, sans-serif'; ctx.fillText(L.name, b.x + 9, b.y + 34 + p);
+    const dark = L.w === 2 || L.w === 4;
+    ctx.fillStyle = open ? (dark ? '#fff' : '#14213d') : '#6b7590'; ctx.font = 'bold 12px -apple-system, sans-serif';
+    ctx.fillText(open ? `${L.w + 1}-${b.i % 3 + 1}` : '🔒', b.x + 8, b.y + 14 + p);
+    ctx.font = '11px -apple-system, sans-serif'; ctx.fillText(L.name, b.x + 8, b.y + 28 + p);
     const st = SS.stars(b.i);
-    if (open) { ctx.textAlign = 'right'; ctx.font = '11px -apple-system, sans-serif'; ctx.fillText('⭐'.repeat(st) + '☆'.repeat(3 - st), b.x + b.w - 7, b.y + 18 + p); }
+    if (open) {
+      ctx.textAlign = 'right'; ctx.font = '10px -apple-system, sans-serif'; ctx.fillText('⭐'.repeat(st) + '☆'.repeat(3 - st), b.x + b.w - 6, b.y + 14 + p);
+      const m = SS.gstars(b.i); let g = ''; for (let k = 0; k < 3; k++) g += m & (1 << k) ? '★' : '☆';
+      ctx.font = 'bold 11px -apple-system, sans-serif'; ctx.fillStyle = dark ? '#ffe27a' : '#b07800'; ctx.fillText(g, b.x + b.w - 6, b.y + 28 + p);
+    }
   }
   drawStartButton('#ff6b6b');
   ctx.textAlign = 'center';
   const help = [
     [T('← → run   Space jump (hold = higher)   T turbo', '👆 Slide to run · Swipe ⬆ to jump · Tap = turbo'), '#fff'],
-    ['🔫 Your gun fires by itself · 📦 grab crates for better guns', '#ffd0d0'],
-    [`👑 Beat the Monster King, save ${SS.captiveFor(ssLevel).name}, reach the castle!`, '#ffe27a'],
+    [`🌟 Golden stars ${SS.gtotal()}/${SS.LEVELS.length * 3} · 👑 beat the boss, save ${SS.captiveFor(ssLevel).name}!`, '#ffe27a'],
   ];
   ctx.font = '12px -apple-system, sans-serif';
-  help.forEach(([txt, c], i) => { ctx.fillStyle = c; ctx.fillText(txt, W / 2, (TOUCH ? 540 : 556) + oy + i * 20); });
+  help.forEach(([txt, c], i) => { ctx.fillStyle = c; ctx.fillText(txt, W / 2, (TOUCH ? 568 : 584) + oy + i * 20); });
 }
 const pauseBtnEl = document.getElementById('pauseBtn');
 function drawPlayButtons(label, color) {

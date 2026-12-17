@@ -48,6 +48,15 @@
       mel: parse(`A4:1 A4:1 C5:1 A4:1  E5:1 A4:1 D5:1 C5:1  A4:1 A4:1 C5:1 A4:1  G5:1 F5:1 E5:1 D5:1
                   F4:1 F4:1 A4:1 F4:1  C5:1 F4:1 B4:1 A4:1  G4:1 G4:1 B4:1 G4:1  E5:2 G#4:2`),
       bass: 'A2 A2 A2 A2 F2 F2 G2 E2' },
+    // original tunes for the new worlds
+    world4: { bpm: 152, bar: 4, wave: 'square',
+      mel: parse(`F5:1 A5:1 C6:1 A5:1  Bb5:1 G5:1 E5:2  F5:1 A5:1 G5:1 F5:1  E5:1 D5:1 C5:2
+                  D5:1 F5:1 Bb5:1 A5:1  G5:1 C6:1 Bb5:1 A5:1  G5:0.5 A5:0.5 Bb5:1 A5:1 G5:1  F5:4`),
+      bass: 'F3 C3 F3 C3 Bb2 C3 C3 F3' },
+    world5: { bpm: 144, bar: 4, wave: 'sawtooth',
+      mel: parse(`D5:1 F5:1 A5:1 D6:1  C6:1 A5:1 F5:2  G5:1 Bb5:1 A5:1 G5:1  F5:1 E5:1 D5:2
+                  D5:1 F5:1 A5:1 D6:1  E6:1 D6:1 C6:1 A5:1  Bb5:1 A5:1 G5:1 E5:1  D5:4`),
+      bass: 'D3 F3 G2 A2 D3 C3 G2 D3' },
     world3: { bpm: 132, bar: 4, wave: 'sawtooth',
       mel: parse(`E5:1 E5:1 B5:1 B5:1  A5:1 G5:1 F#5:1 E5:1  D5:1 E5:1 F#5:1 G5:1  A5:1 B5:3
                   E5:1 E5:1 B5:1 B5:1  A5:1 G5:1 F#5:1 E5:1  D5:1 E5:1 F#5:1 G5:1  A5:1 B5:3
