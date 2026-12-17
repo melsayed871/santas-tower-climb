@@ -42,8 +42,7 @@ TWO WAYS TO PLAY (pick on the start screen under PLAY MODE)
                  Levels: Kids (super easy), Easy, Medium, Hard.
                  On Kids and Easy, if Santa falls a snow cloud bounces him
                  back up (costs 1 heart).
-  Super Santa  - run to the right through 9 levels in 3 worlds
-                 (Snowy Village, Candy Forest, Northern Lights).
+  Super Santa  - run to the right through 15 levels in 5 worlds.
                  Jump on elves, penguins and snowmen. Hit gift blocks from
                  below. Touch the star poles to save your spot. Slide down
                  the chimney at the end to finish. Finishing a level unlocks
@@ -82,3 +81,17 @@ SUPER SANTA: 15 LEVELS IN 5 WORLDS
   NEW DANGERS: crumbling ice bridges (keep running!), candy-copter elves that
   fly up and down, and spiky elves you must never stomp (shoot them instead).
   Beat your best time on every level: the clock is at the top of the screen.
+
+  MORE OBSTACLES:
+    Swinging ornaments - spiky baubles on chains; run under them when they
+                         swing away.
+    Snow cannons       - fire rolling snowballs (cookies in Gingerbread Town).
+                         Jump over them, bounce on top for points, or shoot them.
+    Conveyor belts     - push you along (or back!); keep running or jump.
+    Wind gusts         - on Blizzard Peak the wind pushes you back now and then.
+
+NEW LOOK
+  Glass-style menus, score panels and messages that never overlap, a sky with
+  sun or moon, mountains and drifting clouds, and new character art: every
+  hero and elf has a clean outline and big expressive eyes, gifts are glossy
+  boxes with satin bows, and power-ups float inside glowing glass bubbles.

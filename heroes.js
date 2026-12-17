@@ -16,11 +16,16 @@
   }
   function limb(x0, y0, x1, y1, w, col) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
   function ball(x, y, r, light, dark) { ctx.fillStyle = shade(x, y, r, light, dark); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
-  function eye(x, y, t, size = 1) {
-    if ((t + 40) % 200 < 6) { ctx.strokeStyle = '#222'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x - 2 * size, y); ctx.lineTo(x + 2 * size, y); ctx.stroke(); return; }
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(x, y - 0.5, 2.6 * size, 3 * size, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = '#2a2a3a'; ctx.beginPath(); ctx.arc(x + 0.8 * size, y - 0.3, 1.6 * size, 0, 7); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x + 1.3 * size, y - 1, 0.6 * size, 0, 7); ctx.fill();
+  function eye(x, y, t, size = 1, iris = '#3a6fd8') {
+    size *= 1.18;
+    if ((t + 40) % 200 < 6) { ctx.strokeStyle = '#2a1e2e'; ctx.lineWidth = 1.5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(x, y - 1, 2.4 * size, 0.2, Math.PI - 0.2); ctx.stroke(); return; }
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(x, y - 0.5, 2.7 * size, 3.3 * size, 0, 0, 7); ctx.fill();
+    const g = ctx.createRadialGradient(x + 0.9 * size, y + 0.4 * size, 0.2, x + 0.8 * size, y, 2.1 * size);
+    g.addColorStop(0, iris); g.addColorStop(0.55, '#1b1530'); g.addColorStop(1, '#0c0a18');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x + 0.8 * size, y, 1.9 * size, 2.3 * size, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x + 1.5 * size, y - 1.1 * size, 0.8 * size, 0, 7); ctx.fill();
+    ctx.globalAlpha *= 0.8; ctx.beginPath(); ctx.arc(x + 0.1 * size, y + 1 * size, 0.4 * size, 0, 7); ctx.fill(); ctx.globalAlpha /= 0.8;
+    ctx.strokeStyle = 'rgba(30,20,40,.55)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(x, y - 0.5, 2.7 * size, 3.3 * size, 0, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
   }
 
   // pose shared by the two-legged heroes
@@ -197,6 +202,16 @@
   window.Heroes = {
     LIST,
     get(id) { return LIST.find(h => h.id === id) || LIST[0]; },
-    draw(id, st) { ctx.save(); try { (DRAW[id] || DRAW.santa)(st); } finally { ctx.restore(); } },
+    // every hero gets the outlined "sticker" look; the held item is drawn on top afterwards
+    draw(id, st) {
+      const item = st.item; let hand = null;
+      const st2 = Object.assign({}, st, { item: item ? (hx, hy) => { hand = [hx, hy, ctx.getTransform()]; } : null });
+      const go = () => { ctx.save(); try { (DRAW[id] || DRAW.santa)(st2); } finally { ctx.restore(); } };
+      if (typeof sticker === 'function') {
+        let base = null;
+        sticker(-46, -68, 92, 76, () => { base = ctx.getTransform(); go(); });
+        if (hand && base) { ctx.save(); ctx.transform(...(() => { const r = base.inverse().multiply(hand[2]); return [r.a, r.b, r.c, r.d, r.e, r.f]; })()); try { item(hand[0], hand[1]); } finally { ctx.restore(); } }
+      } else { ctx.save(); try { (DRAW[id] || DRAW.santa)(st); } finally { ctx.restore(); } }
+    },
   };
 })();

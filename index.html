@@ -50,7 +50,8 @@
 <script src="super.js"></script>
 <script>
 // Santa's Tower Climb: an original vertical climbing game.
-const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const cv = document.getElementById('c');
+let ctx = cv.getContext('2d'); // 'let' so sticker() can draw a character off-screen first
 const W = 480, WALL = 34, FLOOR_GAP = 84;
 let H = 640; // on phones in portrait this grows so the game fills the whole screen
 const GRAV = 0.62, ACC = 0.55, FRICTION = 0.88, MAX_VX = 10;
@@ -265,10 +266,11 @@ function setLevel(k) {
 const LEVEL_BTNS = LEVEL_KEYS.map((k, i) => ({ k, x: 28 + i * 108, y: 300, w: 100, h: 56 }));
 // play modes: the tower climb, or Super Santa (side-scrolling levels)
 let mode = store.get('santa-mode') === 'super' ? 'super' : 'tower';
-const MODE_BTNS = [{ m: 'tower', x: 28, y: 104, w: 208, h: 46 }, { m: 'super', x: 244, y: 104, w: 208, h: 46 }];
-const SS_BTNS = Array.from({ length: SS.LEVELS.length }, (_, i) => ({ i, x: 28 + (i % 3) * 144, y: 300 + Math.floor(i / 3) * 37, w: 136, h: 33 }));
-const MUSIC_BTN = { x: W - 54, y: 14, w: 40, h: 34 };
-const HERO_BTNS = Heroes.LIST.map((h, i) => ({ id: h.id, x: 18 + i * 90, y: 180, w: 84, h: 84 }));
+const MODE_BTNS = [{ m: 'tower', x: 28, y: 96, w: 210, h: 40 }, { m: 'super', x: 242, y: 96, w: 210, h: 40 }];
+let modeAnim = 0;
+const SS_BTNS = Array.from({ length: SS.LEVELS.length }, (_, i) => ({ i, x: 24 + (i % 3) * 146, y: 300 + Math.floor(i / 3) * 35, w: 138, h: 32 }));
+const MUSIC_BTN = { x: W - 56, y: 14, w: 40, h: 40 };
+const HERO_BTNS = Heroes.LIST.map((h, i) => ({ id: h.id, x: 18 + i * 90, y: 172, w: 84, h: 86 }));
 let pressedStart = 0;
 let hero = Heroes.LIST.some(h => h.id === store.get('santa-hero')) ? store.get('santa-hero') : 'santa';
 function heroId() { return hero; }
@@ -296,8 +298,53 @@ function shadeHex(c, k) {
   const n = parseInt(c.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k))));
   return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
 }
+// ---- 2027 look: one rounded type family, glass panels, an 8-point spacing grid
+const FONT = 'ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif';
+function font(size, weight = 700) { return `${weight} ${size}px ${FONT}`; }
+function glass(x, y, w, h, r, opts = {}) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = opts.blur == null ? 18 : opts.blur; ctx.shadowOffsetY = 6;
+  ctx.fillStyle = opts.fill || 'rgba(14,20,42,.62)'; roundRect(x, y, w, h, r); ctx.fill();
+  ctx.restore();
+  ctx.save(); roundRect(x, y, w, h, r); ctx.clip();
+  const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(255,255,255,.15)'); g.addColorStop(0.5, 'rgba(255,255,255,.03)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+  if (opts.tint) { ctx.fillStyle = opts.tint; ctx.fillRect(x, y, w, h); }
+  ctx.restore();
+  ctx.lineWidth = 1; ctx.strokeStyle = opts.stroke || 'rgba(255,255,255,.16)'; roundRect(x + .5, y + .5, w - 1, h - 1, r); ctx.stroke();
+}
+// text that always fits: shrinks the font until it is narrower than maxW
+function fitText(txt, x, y, maxW, size, weight = 700) {
+  ctx.font = font(size, weight);
+  while (ctx.measureText(txt).width > maxW && size > 9) ctx.font = font(--size, weight);
+  ctx.fillText(txt, x, y); return size;
+}
+function label(txt, y) { // small caps section label
+  ctx.font = font(11, 800); ctx.fillStyle = 'rgba(190,210,240,.75)'; ctx.textAlign = 'center';
+  if ('letterSpacing' in ctx) { ctx.letterSpacing = '1.5px'; ctx.fillText(txt, W / 2, y); ctx.letterSpacing = '0px'; } else ctx.fillText(txt, W / 2, y);
+}
+// Modern "sticker" look for characters: draw them off-screen, then stamp a soft dark outline
+// around the silhouette and put the character on top. x0, y0, w, h: local box that holds the drawing.
+const STK = { a: document.createElement('canvas'), b: document.createElement('canvas'), busy: false };
+function sticker(x0, y0, w, h, fn, outline = 'rgba(24,18,48,.9)', px = 1.5) {
+  if (STK.busy) return fn();
+  const main = ctx, m = main.getTransform(), k = Math.max(1, Math.min(4, Math.hypot(m.a, m.b)));
+  const pad = 4, cw = Math.ceil(w * k) + pad * 2, ch = Math.ceil(h * k) + pad * 2;
+  for (const c of [STK.a, STK.b]) { if (c.width < cw) c.width = cw; if (c.height < ch) c.height = ch; }
+  const a = STK.a.getContext('2d'), b = STK.b.getContext('2d');
+  a.setTransform(1, 0, 0, 1, 0, 0); a.clearRect(0, 0, cw + 2, ch + 2);
+  a.setTransform(k, 0, 0, k, -x0 * k + pad, -y0 * k + pad);
+  a.globalAlpha = 1; a.font = main.font;
+  STK.busy = true; ctx = a;
+  try { fn(); } finally { ctx = main; STK.busy = false; }
+  b.setTransform(1, 0, 0, 1, 0, 0); b.globalCompositeOperation = 'copy'; b.drawImage(STK.a, 0, 0, cw, ch, 0, 0, cw, ch);
+  b.globalCompositeOperation = 'source-in'; b.fillStyle = outline; b.fillRect(0, 0, cw, ch); b.globalCompositeOperation = 'source-over';
+  const o = px / k, dx = x0 - pad / k, dy = y0 - pad / k, dw = cw / k, dh = ch / k, d = o * 0.7;
+  for (const [ox, oy] of [[o, 0], [-o, 0], [0, o], [0, -o], [d, d], [-d, d], [d, -d], [-d, -d]]) main.drawImage(STK.b, 0, 0, cw, ch, dx + ox, dy + oy, dw, dh);
+  main.drawImage(STK.a, 0, 0, cw, ch, dx, dy, dw, dh);
+}
 function text3d(txt, x, y, color) { ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillText(txt, x + 1.5, y + 2); ctx.fillStyle = color; ctx.fillText(txt, x, y); }
-let ssLevel = Math.min(+store.get('ss-level') || 0, 8);
+let ssLevel = Math.min(+store.get('ss-level') || 0, SS.LEVELS.length - 1);
 function setMode(m) { mode = m; store.set('santa-mode', m); layoutButtons(); beep(m === 'super' ? 700 : 500, 900, 0.08, 'triangle', 0.05); }
 function startGame() {
   if (mode === 'super') { if (ssLevel >= SS.unlocked()) ssLevel = SS.unlocked() - 1; store.set('ss-level', ssLevel); SS.start(ssLevel); state = 'play'; paused = false; }
@@ -309,16 +356,16 @@ Music.setEnabled(musicOn);
 SS.onEnd = () => { state = 'over'; overTimer = 0; };
 const PLAY_BTN = { x: W / 2 - 110, y: 404, w: 220, h: 56 };
 const START_BTN = { x: W / 2 - 120, y: 386, w: 240, h: 60 };
-const CHANGE_BTN = { x: W / 2 - 95, y: 474, w: 190, h: 42 };
+const CHANGE_BTN = { x: W / 2 - 95, y: 474, w: 190, h: 44 };
 // title and game-over layouts are designed for a 640-tall screen; centre them on taller ones
 const offY = () => Math.round((H - 640) / 2);
 function layoutButtons() {
-  for (const b of MODE_BTNS) b.y = 104 + offY();
-  for (const b of HERO_BTNS) b.y = 180 + offY();
+  for (const b of MODE_BTNS) b.y = 96 + offY();
+  for (const b of HERO_BTNS) b.y = 172 + offY();
   for (const b of LEVEL_BTNS) b.y = 300 + offY();
-  for (const b of SS_BTNS) b.y = 300 + Math.floor(b.i / 3) * 37 + offY();
+  for (const b of SS_BTNS) b.y = 300 + Math.floor(b.i / 3) * 35 + offY();
   MUSIC_BTN.y = 14 + safeTop;
-  START_BTN.y = (mode === 'super' ? 488 : 386) + offY(); START_BTN.h = mode === 'super' ? 50 : 60;
+  START_BTN.y = (mode === 'super' ? 484 : 374) + offY(); START_BTN.h = mode === 'super' ? 50 : 58;
   PLAY_BTN.y = 404 + offY();
   CHANGE_BTN.y = 474 + offY();
 }
@@ -827,7 +874,7 @@ function drawLedges() {
       ctx.beginPath(); ctx.moveTo(ix, y + 15); ctx.lineTo(ix + 6, y + 15); ctx.lineTo(ix + 3, y + 15 + len); ctx.fill();
     }
     if (l.n % 10 === 0) {
-      ctx.fillStyle = '#0b1224'; ctx.font = 'bold 12px -apple-system, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#0b1224'; ctx.font = 'bold 12px ' + FONT; ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(0,0,0,.55)'; roundRect(l.x + l.w / 2 - 18, y + 18, 36, 16, 4); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.fillText(l.n, l.x + l.w / 2, y + 30);
     }
@@ -863,7 +910,7 @@ function drawItem(it) {
   const g = ctx.createRadialGradient(x + 8, y + 8, 2, x + 8, y + 8, pulse + 6);
   g.addColorStop(0, info.color); g.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x + 8, y + 8, pulse + 6, 0, 7); ctx.fill();
-  ctx.font = '18px -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '18px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(info.icon, x + 8, y + 9); ctx.textBaseline = 'alphabetic';
 }
 
@@ -1019,177 +1066,213 @@ function drawReindeer(x, y, lead) {
 
 function drawHUD() {
   ctx.save(); ctx.translate(0, safeTop);
-  ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = 'bold 18px -apple-system, sans-serif';
-  ctx.fillText(`Floor ${highest}`, WALL + 10, 28);
-  ctx.font = '13px -apple-system, sans-serif'; ctx.fillStyle = '#bcd';
-  ctx.fillText(`Score ${score + highest * 10}   Best ${best}`, WALL + 10, 48);
-  ctx.fillStyle = LV.color; ctx.font = 'bold 12px -apple-system, sans-serif'; ctx.fillText(LV.name, WALL + 10, 88);
-  // turbo meter: fills with every jump
+  const L0 = WALL + 8, R0 = W - WALL - 8;
+  // left panel: floor, score, level, combo + turbo meters
+  const lw = 176;
+  glass(L0, 8, lw, comboTimer > 0 ? 84 : 70, 16);
+  ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = font(18, 900); ctx.fillText(`Floor ${highest}`, L0 + 12, 31);
+  ctx.textAlign = 'right'; ctx.font = font(11, 800); ctx.fillStyle = LV.color; ctx.fillText(LV.name, L0 + lw - 12, 30);
+  ctx.textAlign = 'left'; ctx.font = font(12, 600); ctx.fillStyle = '#c9d8ee';
+  fitText(`${(score + highest * 10).toLocaleString()} pts  ·  best ${best.toLocaleString()}`, L0 + 12, 49, lw - 24, 12, 600);
   const ready = turbo >= TURBO_NEED;
-  ctx.fillStyle = 'rgba(0,0,0,.45)'; roundRect(WALL + 10, 96, 104, 12, 6); ctx.fill();
-  ctx.fillStyle = ready ? (Math.floor(frames / 8) % 2 ? '#ffe27a' : '#ffb02e') : '#7ab8ff';
-  roundRect(WALL + 12, 98, 100 * turbo / TURBO_NEED, 8, 4); ctx.fill();
-  ctx.textAlign = 'left'; ctx.font = 'bold 12px -apple-system, sans-serif';
-  ctx.fillStyle = ready ? '#ffe27a' : '#cfe0f5';
-  ctx.fillText(ready ? T('⚡ TURBO! press T', '⚡ TURBO! tap') : `⚡ ${turbo}/${TURBO_NEED}`, WALL + 120, 107);
-  // lives (hearts), gift counter, speed
-  ctx.textAlign = 'right'; ctx.font = '16px -apple-system, sans-serif';
-  let hearts = '';
-  for (let i = 0; i < MAX_HP; i++) hearts += i < hp ? '❤️' : '🤍';
-  ctx.fillText(hearts, W - WALL - 8, 26);
-  ctx.font = 'bold 15px -apple-system, sans-serif'; ctx.fillStyle = '#fff';
-  ctx.fillText(`🎁 ${gifts}`, W - WALL - 10, 48);
-  ctx.font = '12px -apple-system, sans-serif'; ctx.fillStyle = '#bcd';
-  ctx.fillText(scrollOn ? `Speed ${Math.min(scrollSpeed, 5).toFixed(1)}` : 'Climb to start!', W - WALL - 10, 66);
-  ctx.fillStyle = sleighCD > 0 || sleigh ? '#bcd' : '#ffe27a'; ctx.font = 'bold 12px -apple-system, sans-serif';
-  ctx.fillText(sleigh ? '🛷 Flying!' : sleighCD > 0 ? `🛷 ${Math.ceil(sleighCD / 60)}s` : T('🛷 Ready: tap Space ×5', '🛷 Ready: swipe up ×5'), W - WALL - 10, 84);
-  ctx.fillStyle = showerLeft > 0 ? '#ffe27a' : '#bcd';
-  ctx.fillText(showerLeft > 0 ? '🎁 Gift shower!' : `🎁 Shower in ${Math.ceil((nextShower - frames) / 60)}s`, W - WALL - 10, 102);
-  ctx.fillStyle = rocketCD > 0 || rocket ? '#bcd' : '#ffb02e';
-  ctx.fillText(rocket ? '🚀 Flying!' : rocketCD > 0 ? `🚀 ${Math.ceil(rocketCD / 60)}s` : T('🚀 Ready: tap Space ×10', '🚀 Ready: swipe up ×10'), W - WALL - 10, 120);
-  if (tapStreak >= 2 && performance.now() - lastTapAt < STREAK_GAP) {
-    ctx.textAlign = 'center'; ctx.font = 'bold 18px -apple-system, sans-serif';
-    ctx.fillStyle = tapStreak >= 5 ? '#ffb02e' : '#fff';
-    ctx.fillText(`${tapStreak} ${tapStreak >= 5 ? '🛷' : ''}  …  10 = 🚀`, W / 2, 150);
+  ctx.fillStyle = 'rgba(255,255,255,.12)'; roundRect(L0 + 12, 58, lw - 58, 5, 2.5); ctx.fill();
+  ctx.fillStyle = ready ? (Math.floor(frames / 8) % 2 ? '#ffe27a' : '#ffb02e') : '#7ab8ff'; roundRect(L0 + 12, 58, Math.max(5, (lw - 58) * turbo / TURBO_NEED), 5, 2.5); ctx.fill();
+  ctx.textAlign = 'right'; ctx.font = font(10, 800); ctx.fillStyle = ready ? '#ffe27a' : '#9fb4d0'; ctx.fillText(ready ? T('⚡ T!', '⚡ TAP') : `⚡ ${turbo}/${TURBO_NEED}`, L0 + lw - 10, 64);
+  if (comboTimer > 0) {
+    ctx.fillStyle = 'rgba(255,255,255,.12)'; roundRect(L0 + 12, 72, lw - 58, 5, 2.5); ctx.fill();
+    ctx.fillStyle = '#ffcf4a'; roundRect(L0 + 12, 72, Math.max(5, (lw - 58) * comboTimer / 180), 5, 2.5); ctx.fill();
+    ctx.textAlign = 'right'; ctx.font = font(10, 800); ctx.fillStyle = '#ffcf4a'; ctx.fillText(`🔥 ×${comboFloors}`, L0 + lw - 10, 78);
   }
-  // active powers along the bottom
-  let px = WALL + 10, rowY = 0;
-  for (const k of ['rocket', 'cane', 'shield', 'jump', 'magnet', 'slow']) {
-    if (powers[k] <= 0) continue;
-    if (px + 76 > W - WALL) { px = WALL + 10; rowY -= 30; }
-    ctx.save(); ctx.translate(0, rowY);
-    const info = POWER_INFO[k];
-    ctx.fillStyle = 'rgba(0,0,0,.5)'; roundRect(px, H - safeTop - safeBottom - 34, 76, 24, 6); ctx.fill();
-    ctx.textAlign = 'left'; ctx.font = '15px -apple-system, sans-serif';
-    if (k === 'cane') drawCane(px + 13, H - safeTop - safeBottom - 22, 0, 0.9); else ctx.fillText(info.icon, px + 5, H - safeTop - safeBottom - 17);
-    ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.fillRect(px + 28, H - safeTop - safeBottom - 25, 42, 6);
-    ctx.fillStyle = info.color; ctx.fillRect(px + 28, H - safeTop - safeBottom - 25, 42 * powers[k] / info.dur, 6);
-    px += 81;
+  // right panel: hearts, gifts, speed
+  const rw = 150, rx = R0 - rw;
+  glass(rx, 8, rw, 70, 16);
+  for (let i = 0; i < MAX_HP; i++) {
+    const x = rx + 22 + i * 26, y = 28, r = 8;
+    ctx.save(); ctx.translate(x, y); ctx.beginPath(); ctx.moveTo(0, r * 0.9); ctx.bezierCurveTo(-r * 1.6, -r * 0.2, -r * 0.7, -r * 1.3, 0, -r * 0.45); ctx.bezierCurveTo(r * 0.7, -r * 1.3, r * 1.6, -r * 0.2, 0, r * 0.9);
+    if (i < hp) { const g = ctx.createLinearGradient(0, -r, 0, r); g.addColorStop(0, '#ff8a9a'); g.addColorStop(1, '#e0283c'); ctx.fillStyle = g; ctx.fill(); } else { ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.2; ctx.stroke(); }
     ctx.restore();
   }
-  // combo meter
-  if (comboTimer > 0) {
-    ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(WALL + 10, 60, 120, 10);
-    ctx.fillStyle = '#ffcf4a'; ctx.fillRect(WALL + 10, 60, 120 * comboTimer / 180, 10);
-    ctx.textAlign = 'left'; ctx.fillStyle = '#ffcf4a'; ctx.fillText(`combo ${comboFloors}`, WALL + 136, 70);
+  ctx.textAlign = 'left'; ctx.font = font(14, 800); ctx.fillStyle = '#fff'; ctx.fillText(`🎁 ${gifts}`, rx + 12, 60);
+  ctx.textAlign = 'right'; ctx.font = font(11, 700); ctx.fillStyle = '#9fb4d0';
+  ctx.fillText(scrollOn ? `Speed ${Math.min(scrollSpeed, 5).toFixed(1)}` : 'Climb to start!', rx + rw - 12, 59);
+  // status chips under the right panel: sleigh, gift shower, rocket
+  const chips = [
+    [sleigh ? '🛷 GO!' : sleighCD > 0 ? `🛷 ${Math.ceil(sleighCD / 60)}s` : '🛷 ×5', !sleigh && !sleighCD],
+    [showerLeft > 0 ? '🎁 Shower!' : `🎁 ${Math.ceil((nextShower - frames) / 60)}s`, showerLeft > 0],
+    [rocket ? '🚀 GO!' : rocketCD > 0 ? `🚀 ${Math.ceil(rocketCD / 60)}s` : '🚀 ×10', !rocket && !rocketCD],
+  ];
+  let cx = R0;
+  ctx.font = font(11, 800);
+  for (let i = chips.length - 1; i >= 0; i--) {
+    const [txt, hot] = chips[i], w = ctx.measureText(txt).width + 18; cx -= w;
+    glass(cx, 84, w, 24, 12, { blur: 6, tint: hot ? 'rgba(255,210,80,.14)' : null });
+    ctx.textAlign = 'center'; ctx.fillStyle = hot ? '#ffe27a' : '#9fb4d0'; ctx.fillText(txt, cx + w / 2, 100);
+    cx -= 6; ctx.font = font(11, 800);
   }
+  if (tapStreak >= 2 && performance.now() - lastTapAt < STREAK_GAP) {
+    ctx.font = font(16, 800); const t2 = `${tapStreak} ${tapStreak >= 5 ? '🛷' : ''} … 10 = 🚀`, w = ctx.measureText(t2).width + 28;
+    glass(W / 2 - w / 2, 136, w, 32, 16); ctx.textAlign = 'center'; ctx.fillStyle = tapStreak >= 5 ? '#ffb02e' : '#fff'; ctx.fillText(t2, W / 2, 158);
+  }
+  // active powers along the bottom
+  let px = L0, rowY = 0;
+  const by = H - safeTop - safeBottom - 40;
+  for (const k of ['rocket', 'cane', 'shield', 'jump', 'magnet', 'slow']) {
+    if (powers[k] <= 0) continue;
+    if (px + 78 > R0) { px = L0; rowY -= 34; }
+    const info = POWER_INFO[k], y = by + rowY;
+    glass(px, y, 78, 28, 14, { blur: 8 });
+    ctx.textAlign = 'left'; ctx.font = font(15, 700);
+    if (k === 'cane') drawCane(px + 15, y + 14, 0, 0.9); else ctx.fillText(info.icon, px + 8, y + 20);
+    ctx.fillStyle = 'rgba(255,255,255,.18)'; roundRect(px + 30, y + 12, 40, 5, 2.5); ctx.fill();
+    ctx.fillStyle = info.color; roundRect(px + 30, y + 12, Math.max(3, 40 * powers[k] / info.dur), 5, 2.5); ctx.fill();
+    px += 84;
+  }
+  // messages as toasts in the middle of the screen
   for (const q of popups) {
-    ctx.globalAlpha = Math.min(1, q.t / 30); ctx.textAlign = 'center';
-    ctx.font = q.big ? 'bold 26px -apple-system, sans-serif' : 'bold 20px -apple-system, sans-serif';
-    ctx.fillStyle = '#000'; ctx.fillText(q.text, W / 2 + 2, q.y + 2);
-    ctx.fillStyle = '#ffe27a'; ctx.fillText(q.text, W / 2, q.y);
+    const a = Math.min(1, q.t / 30); if (a <= 0) continue;
+    ctx.globalAlpha = a; let size = q.big ? 22 : 17; ctx.font = font(size, 900);
+    while (ctx.measureText(q.text).width > W - 2 * WALL - 60 && size > 11) ctx.font = font(--size, 900);
+    const w = ctx.measureText(q.text).width + 36, hh = size + 20;
+    glass(W / 2 - w / 2, q.y - size - 6, w, hh, hh / 2, { blur: 10, tint: q.big ? 'rgba(255,190,60,.12)' : null });
+    ctx.textAlign = 'center'; ctx.fillStyle = '#ffe27a'; ctx.fillText(q.text, W / 2, q.y);
     ctx.globalAlpha = 1;
   }
   ctx.restore();
 }
 
-function centerText(lines) {
-  ctx.fillStyle = 'rgba(5,10,25,.72)'; ctx.fillRect(0, 0, W, H);
+function scrim(a = 0.72) {
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, `rgba(6,10,28,${a + 0.08})`); g.addColorStop(1, `rgba(6,10,28,${a - 0.06})`);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+}
+// lines: [text, size, color]; drawn inside a glass card with even spacing, every line fitted to the card width
+function cardLines(lines, x, y, w, h) {
+  const gap = 12, heights = lines.map(l => l[1]), total = heights.reduce((a, b) => a + b, 0) + gap * (lines.length - 1);
+  let yy = y + Math.max(0, (h - total) / 2);
   ctx.textAlign = 'center';
-  let y = H / 2 - lines.length * 18;
-  for (const [txt, size, color] of lines) {
-    ctx.font = `bold ${size}px -apple-system, sans-serif`; ctx.fillStyle = color;
-    ctx.fillText(txt, W / 2, y); y += size + 16;
-  }
+  lines.forEach(([txt, size, color], i) => {
+    yy += size; ctx.fillStyle = color;
+    fitText(txt, x + w / 2, yy - size * 0.18, w - 40, size, i === 0 ? 900 : size >= 20 ? 800 : 600);
+    yy += gap;
+  });
+}
+function centerText(lines) {
+  scrim(0.62);
+  const total = lines.reduce((a, l) => a + l[1] + 12, 0) + 36, w = W - 80, y = H / 2 - total / 2;
+  glass(40, y, w, total, 24);
+  cardLines(lines, 40, y + 6, w, total - 12);
+}
+function resultCard(lines) {
+  scrim(0.66);
+  const oy = offY(), top = 64 + oy, bottom = CHANGE_BTN.y + CHANGE_BTN.h + 24;
+  glass(24, top, W - 48, bottom - top, 28);
+  cardLines(lines, 24, top + 24, W - 48, PLAY_BTN.y - 20 - (top + 24));
 }
 
 function drawTitle() {
   const oy = offY();
-  ctx.fillStyle = 'rgba(5,10,25,.78)'; ctx.fillRect(0, 0, W, H);
+  scrim(0.84);
+  // soft colour glow behind the title
+  const gl = ctx.createRadialGradient(W / 2, 50 + oy, 10, W / 2, 50 + oy, 260);
+  gl.addColorStop(0, mode === 'super' ? 'rgba(255,80,100,.22)' : 'rgba(90,160,255,.22)'); gl.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = gl; ctx.fillRect(0, 0, W, 320 + oy);
   ctx.textAlign = 'center';
-  // title with a 3D drop
-  ctx.font = 'bold 34px -apple-system, sans-serif';
   const tt = mode === 'super' ? 'SUPER SANTA' : "SANTA'S TOWER CLIMB";
-  for (let i = 4; i > 0; i--) { ctx.fillStyle = `rgba(120,10,25,${0.25 * i})`; ctx.fillText(tt, W / 2 + i * 0.6, 58 + oy + i); }
-  const tg = ctx.createLinearGradient(0, 30 + oy, 0, 62 + oy); tg.addColorStop(0, '#ffd1d1'); tg.addColorStop(1, '#ff4d5a');
-  ctx.fillStyle = tg; ctx.fillText(tt, W / 2, 58 + oy);
-  ctx.font = 'bold 13px -apple-system, sans-serif'; ctx.fillStyle = '#9fc3e6';
-  ctx.fillText(mode === 'super' ? 'Run, jump, beat the Monster King and save the day!' : 'Climb the icy tower before Christmas!', W / 2, 82 + oy);
-  // music button
+  ctx.font = font(mode === 'super' ? 36 : 30, 900);
+  for (let i = 4; i > 0; i--) { ctx.fillStyle = `rgba(110,10,30,${0.22 * i})`; ctx.fillText(tt, W / 2, 54 + oy + i); }
+  const tg = ctx.createLinearGradient(0, 24 + oy, 0, 58 + oy); tg.addColorStop(0, '#ffe3e3'); tg.addColorStop(1, '#ff4d5a');
+  ctx.fillStyle = tg; ctx.fillText(tt, W / 2, 54 + oy);
+  ctx.fillStyle = 'rgba(200,220,245,.85)';
+  fitText(mode === 'super' ? 'Run, jump, beat the Monster King and save the day!' : 'Climb the icy tower before Christmas!', W / 2, 78 + oy, W - 120, 13, 600);
+  // music toggle
   const mb = MUSIC_BTN;
-  button3d(mb.x, mb.y, mb.w, mb.h, 9, '#4a5a7a', '#25304a', { depth: 3 });
-  ctx.font = '18px -apple-system, sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText(musicOn ? '🎵' : '🔇', mb.x + mb.w / 2, mb.y + 23);
-  // play mode
-  ctx.font = 'bold 11px -apple-system, sans-serif'; ctx.fillStyle = '#bcd';
-  ctx.fillText(T('PLAY MODE  (Tab to switch)', 'PLAY MODE'), W / 2, 98 + oy);
+  glass(mb.x, mb.y, mb.w, mb.h, mb.h / 2, { blur: 10 });
+  ctx.font = font(17, 700); ctx.fillStyle = '#fff'; ctx.fillText(musicOn ? '🎵' : '🔇', mb.x + mb.w / 2, mb.y + 26);
+  // segmented play-mode switch with a sliding pill
+  const tr = { x: 24, y: 92 + oy, w: W - 48, h: 48 };
+  modeAnim += ((mode === 'super' ? 1 : 0) - modeAnim) * 0.25;
+  glass(tr.x, tr.y, tr.w, tr.h, 24, { blur: 12 });
+  const pw2 = (tr.w - 8) / 2, px = tr.x + 4 + modeAnim * pw2;
+  const pg = ctx.createLinearGradient(0, tr.y, 0, tr.y + tr.h);
+  pg.addColorStop(0, modeAnim > 0.5 ? '#ff8a8a' : '#9fd0ff'); pg.addColorStop(1, modeAnim > 0.5 ? '#d62839' : '#3a7bd5');
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3; ctx.fillStyle = pg; roundRect(px, tr.y + 4, pw2, tr.h - 8, 20); ctx.fill(); ctx.restore();
+  ctx.fillStyle = 'rgba(255,255,255,.25)'; roundRect(px + 2, tr.y + 5, pw2 - 4, 12, 8); ctx.fill();
   for (const b of MODE_BTNS) {
-    const sel = b.m === mode, top = b.m === 'super' ? '#ff8a8a' : '#9fd0ff', bot = b.m === 'super' ? '#d62839' : '#3a7bd5';
-    const p = button3d(b.x, b.y, b.w, b.h, 13, sel ? top : '#3a4560', sel ? bot : '#222a3d', { sel });
-    ctx.font = 'bold 18px -apple-system, sans-serif'; ctx.textAlign = 'center';
-    text3d(b.m === 'super' ? '🎅 Super Santa' : '🏰 Tower Climb', b.x + b.w / 2, b.y + 30 + p, '#fff');
+    ctx.font = font(16, 800); ctx.fillStyle = b.m === mode ? '#fff' : 'rgba(200,215,240,.7)';
+    ctx.fillText(b.m === 'super' ? '🎅 Super Santa' : '🏰 Tower Climb', b.x + b.w / 2, tr.y + 30);
   }
-  // choose your hero
-  ctx.font = 'bold 12px -apple-system, sans-serif'; ctx.fillStyle = '#bcd';
-  ctx.fillText(T('CHOOSE YOUR HERO  (C to change)', 'CHOOSE YOUR HERO'), W / 2, 172 + oy);
+  // heroes
+  label(T('CHOOSE YOUR HERO  ·  C', 'CHOOSE YOUR HERO'), 162 + oy);
   for (const b of HERO_BTNS) {
     const H0 = Heroes.get(b.id), sel = b.id === hero;
-    button3d(b.x, b.y, b.w, b.h, 12, sel ? shadeHex(H0.color, 0.35) : '#3a4560', sel ? H0.color : '#1e2638', { sel, depth: 4 });
-    ctx.save(); ctx.beginPath(); roundRect(b.x, b.y, b.w, b.h, 12); ctx.clip();
-    ctx.translate(b.x + b.w / 2, b.y + 64); const k = sel ? 1.05 + Math.sin(frames * 0.1) * 0.03 : 0.95; ctx.scale(k, k);
+    if (sel) button3d(b.x, b.y, b.w, b.h, 16, shadeHex(H0.color, 0.35), H0.color, { sel, depth: 4 });
+    else glass(b.x, b.y, b.w, b.h, 16, { blur: 8 });
+    ctx.save(); ctx.beginPath(); roundRect(b.x, b.y, b.w, b.h, 16); ctx.clip();
+    ctx.translate(b.x + b.w / 2, b.y + 68); const k = sel ? 1.2 + Math.sin(frames * 0.1) * 0.03 : 1.08; ctx.scale(k, k);
+    if (!sel) ctx.globalAlpha = 0.85;
     Heroes.draw(b.id, { t: frames + b.x, run: frames * 0.25, moving: sel, air: false, vy: 0, vx: sel ? 3 : 0 });
     ctx.restore();
-    ctx.font = 'bold 11px -apple-system, sans-serif'; ctx.textAlign = 'center';
-    text3d(H0.name, b.x + b.w / 2, b.y + 79, sel ? '#fff' : '#cfd8e6');
+    ctx.textAlign = 'center'; ctx.fillStyle = sel ? '#fff' : 'rgba(220,230,245,.85)';
+    fitText(H0.name, b.x + b.w / 2, b.y + b.h - 8, b.w - 10, 11, 800);
   }
   const HH = Heroes.get(hero);
-  ctx.font = '12px -apple-system, sans-serif'; ctx.fillStyle = '#ffe27a';
-  ctx.fillText(`${HH.name}: ${HH.perk}` + (mode === 'tower' ? '' : ''), W / 2, 284 + oy);
+  ctx.font = font(12, 700); const perk = `✨ ${HH.perk}`, pw3 = Math.min(W - 48, ctx.measureText(perk).width + 28);
+  glass(W / 2 - pw3 / 2, 266 + oy, pw3, 24, 12, { blur: 6, tint: 'rgba(255,220,100,.08)' });
+  ctx.fillStyle = '#ffe27a'; fitText(perk, W / 2, 282 + oy, pw3 - 20, 12, 700);
   if (mode === 'super') { drawSuperSelect(oy); return; }
   for (const b of LEVEL_BTNS) {
     const L = LEVELS[b.k], sel = b.k === level;
-    const p = button3d(b.x, b.y, b.w, b.h, 12, sel ? shadeHex(L.color, 0.4) : '#3a4560', sel ? L.color : '#1e2638', { sel, depth: 4 });
-    ctx.textAlign = 'center'; ctx.font = 'bold 18px -apple-system, sans-serif';
-    text3d(L.name, b.x + b.w / 2, b.y + 26 + p, sel ? '#14213d' : L.color);
-    ctx.font = '11px -apple-system, sans-serif'; ctx.fillStyle = sel ? '#14213d' : '#bcd';
-    ctx.fillText(L.desc, b.x + b.w / 2, b.y + 44 + p);
+    const p = sel ? button3d(b.x, b.y, b.w, b.h, 14, shadeHex(L.color, 0.4), L.color, { sel, depth: 4 }) : (glass(b.x, b.y, b.w, b.h, 14, { blur: 8 }), 0);
+    ctx.textAlign = 'center'; ctx.fillStyle = sel ? '#14213d' : L.color;
+    fitText(L.name, b.x + b.w / 2, b.y + 25 + p, b.w - 12, 17, 800);
+    ctx.fillStyle = sel ? '#14213d' : 'rgba(200,215,240,.8)';
+    fitText(L.desc, b.x + b.w / 2, b.y + 43 + p, b.w - 12, 11, 600);
   }
   drawStartButton(LV.color);
   const best1 = +store.get('santa-best-' + level) || 0;
-  ctx.textAlign = 'center'; ctx.font = '13px -apple-system, sans-serif'; ctx.fillStyle = '#9fc3e6';
-  ctx.fillText((best1 ? `🏆 Best on ${LV.name}: ${best1}` : `No best score on ${LV.name} yet`) + (LV.rescue ? '   ·   ☁️ cloud rescue on' : ''), W / 2, 492 + oy);
+  ctx.textAlign = 'center'; ctx.fillStyle = '#a9c4e6';
+  fitText((best1 ? `🏆 Best on ${LV.name}: ${best1}` : `No best score on ${LV.name} yet`) + (LV.rescue ? '  ·  ☁️ cloud rescue on' : ''), W / 2, 474 + oy, W - 48, 13, 600);
   const help = [
-    [T('← → run   Space jump   🛷 Space ×5   🚀 Space ×10', '👆 Slide to run · Swipe ⬆ jump · ×5 🛷 · ×10 🚀'), '#fff'],
-    ['🎁 Gifts = lives · Jump on elves · Glowing gifts = powers', '#bcd'],
-    [T('⚡ Every 20 jumps: TURBO JUMP (T) · 🍬 cane blaster', '⚡ Every 20 jumps: tap for TURBO · 🍬 cane blaster'), '#cfe0f5'],
+    [T('← → run  ·  Space jump  ·  🛷 Space ×5  ·  🚀 Space ×10', '👆 Slide to run · Swipe ⬆ jump · ×5 🛷 · ×10 🚀'), '#fff'],
+    ['🎁 Gifts = lives  ·  Jump on elves  ·  Glowing gifts = powers', 'rgba(200,215,240,.85)'],
+    [T('⚡ Every 20 jumps: TURBO JUMP (T)  ·  🍬 cane blaster', '⚡ Every 20 jumps: tap for TURBO · 🍬 cane blaster'), 'rgba(200,215,240,.85)'],
   ];
-  ctx.font = '13px -apple-system, sans-serif';
-  help.forEach(([txt, c], i) => { ctx.fillStyle = c; ctx.fillText(txt, W / 2, 518 + oy + i * 22); });
+  help.forEach(([txt, c], i) => { ctx.fillStyle = c; fitText(txt, W / 2, 506 + oy + i * 22, W - 48, 12, 600); });
 }
 function drawStartButton(color) {
   const b = START_BTN, pulse = 1 + Math.sin(frames * 0.12) * 0.035;
   if (pressedStart > 0) pressedStart--;
   ctx.save(); ctx.translate(b.x + b.w / 2, b.y + b.h / 2); ctx.scale(pulse, pulse); ctx.translate(-b.x - b.w / 2, -b.y - b.h / 2);
   const p = button3d(b.x, b.y, b.w, b.h, 18, '#7dff9e', '#1f9a4a', { depth: 7, shine: true, pressed: pressedStart > 0, side: '#0f5a2a' });
-  ctx.textAlign = 'center'; ctx.font = 'bold 26px -apple-system, sans-serif';
+  ctx.textAlign = 'center'; ctx.font = font(24, 900);
   text3d('▶  START', b.x + b.w / 2, b.y + b.h * 0.65 + p, '#fff');
   ctx.restore();
-  if (!TOUCH) { ctx.font = '11px -apple-system, sans-serif'; ctx.fillStyle = '#9fc3e6'; ctx.textAlign = 'center'; ctx.fillText('or press SPACE', W / 2, b.y + b.h + 20); }
+  if (!TOUCH) { ctx.font = font(11, 600); ctx.fillStyle = 'rgba(170,195,230,.8)'; ctx.textAlign = 'center'; ctx.fillText('or press SPACE', W / 2, b.y + b.h + 19); }
 }
 function drawSuperSelect(oy) {
   const u = SS.unlocked();
   for (const b of SS_BTNS) {
     const L = SS.LEVELS[b.i], Wd = SS.WORLDS[L.w], open = b.i < u, sel = b.i === ssLevel;
-    const p = button3d(b.x, b.y, b.w, b.h, 10, open ? Wd.sky[0] : '#3a4560', open ? Wd.sky[1] : '#1e2638', { sel, depth: 4 });
-    ctx.textAlign = 'left';
     const dark = L.w === 2 || L.w === 4;
-    ctx.fillStyle = open ? (dark ? '#fff' : '#14213d') : '#6b7590'; ctx.font = 'bold 12px -apple-system, sans-serif';
-    ctx.fillText(open ? `${L.w + 1}-${b.i % 3 + 1}` : '🔒', b.x + 8, b.y + 14 + p);
-    ctx.font = '11px -apple-system, sans-serif'; ctx.fillText(L.name, b.x + 8, b.y + 28 + p);
-    const st = SS.stars(b.i);
+    let p = 0;
+    if (open) p = button3d(b.x, b.y, b.w, b.h, 11, Wd.sky[0], Wd.sky[1], { sel, depth: 3 });
+    else glass(b.x, b.y, b.w, b.h, 11, { blur: 4, fill: 'rgba(14,20,42,.45)' });
+    ctx.textAlign = 'left';
+    ctx.fillStyle = open ? (dark ? '#fff' : '#14213d') : 'rgba(160,175,200,.6)';
+    ctx.font = font(11, 900); ctx.fillText(open ? `${L.w + 1}-${b.i % 3 + 1}` : '🔒', b.x + 9, b.y + 13 + p);
+    fitText(L.name, b.x + 9, b.y + 26 + p, b.w - 52, 11, 700);
     if (open) {
-      ctx.textAlign = 'right'; ctx.font = '10px -apple-system, sans-serif'; ctx.fillText('⭐'.repeat(st) + '☆'.repeat(3 - st), b.x + b.w - 6, b.y + 14 + p);
+      const st = SS.stars(b.i); ctx.textAlign = 'right'; ctx.font = font(9, 700);
+      ctx.fillText('⭐'.repeat(st) + '☆'.repeat(3 - st), b.x + b.w - 8, b.y + 13 + p);
       const m = SS.gstars(b.i); let g = ''; for (let k = 0; k < 3; k++) g += m & (1 << k) ? '★' : '☆';
-      ctx.font = 'bold 11px -apple-system, sans-serif'; ctx.fillStyle = dark ? '#ffe27a' : '#b07800'; ctx.fillText(g, b.x + b.w - 6, b.y + 28 + p);
+      ctx.font = font(12, 900); ctx.fillStyle = dark ? '#ffe27a' : '#a86a00'; ctx.fillText(g, b.x + b.w - 8, b.y + 26 + p);
     }
   }
   drawStartButton('#ff6b6b');
   ctx.textAlign = 'center';
-  const help = [
-    [T('← → run   Space jump (hold = higher)   T turbo', '👆 Slide to run · Swipe ⬆ to jump · Tap = turbo'), '#fff'],
-    [`🌟 Golden stars ${SS.gtotal()}/${SS.LEVELS.length * 3} · 👑 beat the boss, save ${SS.captiveFor(ssLevel).name}!`, '#ffe27a'],
-  ];
-  ctx.font = '12px -apple-system, sans-serif';
-  help.forEach(([txt, c], i) => { ctx.fillStyle = c; ctx.fillText(txt, W / 2, (TOUCH ? 568 : 584) + oy + i * 20); });
+  ctx.fillStyle = '#fff';
+  fitText(T('← → run  ·  Space jump (hold = higher)  ·  T turbo', '👆 Slide to run · Swipe ⬆ to jump · Tap = turbo'), W / 2, 574 + oy, W - 48, 12, 600);
+  ctx.fillStyle = '#ffe27a';
+  fitText(`🌟 Golden stars ${SS.gtotal()}/${SS.LEVELS.length * 3}  ·  👑 beat the boss, save ${SS.captiveFor(ssLevel).name}!`, W / 2, 594 + oy, W - 48, 12, 700);
 }
 const pauseBtnEl = document.getElementById('pauseBtn');
 function drawPlayButtons(label, color) {
@@ -1197,19 +1280,19 @@ function drawPlayButtons(label, color) {
   ctx.save(); ctx.translate(pb.x + pb.w / 2, pb.y + pb.h / 2); ctx.scale(pulse, pulse);
   ctx.globalAlpha = live ? 1 : 0.5;
   const p = button3d(-pb.w / 2, -pb.h / 2, pb.w, pb.h, 16, '#7dff9e', '#1f9a4a', { depth: 7, shine: live, side: '#0f5a2a' });
-  ctx.font = 'bold 22px -apple-system, sans-serif'; ctx.textAlign = 'center';
+  ctx.font = font(21, 900); ctx.textAlign = 'center';
   text3d(label, 0, 8 + p, '#fff');
   ctx.restore();
   const b = CHANGE_BTN;
-  button3d(b.x, b.y, b.w, b.h, 12, '#5a6a8a', '#2a3450', { depth: 4 });
-  ctx.fillStyle = '#fff'; ctx.font = 'bold 15px -apple-system, sans-serif'; ctx.textAlign = 'center';
+  glass(b.x, b.y, b.w, b.h, b.h / 2, { blur: 10 });
+  ctx.fillStyle = '#fff'; ctx.font = font(15, 800); ctx.textAlign = 'center';
   ctx.fillText(mode === 'super' ? T('All levels (L)', 'All levels') : T('Change level (L)', 'Change level'), W / 2, b.y + 27);
 }
 function drawSuper() {
   SS.draw();
   if (paused) centerText([['PAUSED', 34, '#fff'], [T('Press P to resume', 'Tap to resume'), 16, '#bcd']]);
   if (state === 'over') {
-    centerText(SS.overLines());
+    resultCard(SS.overLines());
     drawPlayButtons(SS.playLabel(), '#ffcf4a');
   }
 }
@@ -1241,8 +1324,8 @@ function draw() {
   drawHUD();
   if (paused) centerText([['PAUSED', 34, '#fff'], [T('Press P to resume', 'Tap to resume'), 16, '#bcd']]);
   if (state === 'over') {
-    centerText([
-      [deathReason === 'elves' ? 'The elves got Santa!' : 'HO HO NO! Santa fell!', 30, '#ff8a9a'],
+    resultCard([
+      [deathReason === 'elves' ? 'The elves got Santa!' : 'HO HO NO! Santa fell!', 28, '#ff8a9a'],
       [`Floor ${highest}`, 22, '#fff'],
       [`🎁 ${gifts} gifts collected   ·   ${elvesStomped} elves stomped`, 16, '#fff'],
       [`Score ${finalScore}`, 22, '#ffe27a'],
