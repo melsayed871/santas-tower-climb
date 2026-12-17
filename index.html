@@ -1084,13 +1084,40 @@ function draw() {
   }
 }
 
+// ---- Store screenshot scenes (only used by the app's Debug build: launch with -demoScene <name>) ----
+let demoFrozen = false;
+function demoScene(name) {
+  const run = n => { for (let i = 0; i < n; i++) update(); };
+  const climb = () => { callSleigh(); run(300); sleighCD = 0; popups = []; };
+  const elvesNear = () => { for (const l of ledges) if (l.n > highest && l.n <= highest + 6 && l.w >= 72 && !l.elf) l.elf = { x: l.x + l.w * 0.6, dir: -1, speed: 0.6, throwT: 999, thrower: false }; };
+  setLevel('medium');
+  if (name === 'title') { best = 2450; state = 'title'; return; }
+  start(); popups = [];
+  if (name === 'climb') {
+    climb(); turbo = 14; run(20);
+    p.vy = -17; p.vx = 3; p.ground = false; p.spin = 1; invuln = 999; run(14); elvesNear();
+    hp = 4; gifts = 17; score = 1340; comboFloors = 7; comboTimer = 120; combo = 3; popups = [];
+  } else if (name === 'rocket') {
+    turbo = 9; elvesNear(); callRocket(); run(150); score = 860; gifts = 9;
+  } else if (name === 'sleigh') {
+    callSleigh(); run(130); hp = 4; gifts = 6; score = 320;
+  } else if (name === 'blaster') {
+    climb(); turbo = 17; invuln = 999; elvesNear();
+    collect({ type: 'cane', x: p.x, y: p.y }); run(40); hp = 5; gifts = 23; score = 2110;
+  } else if (name === 'shower') {
+    climb(); invuln = 999; nextShower = frames + 1; run(150); hp = 3; gifts = 12; score = 1580;
+  }
+  invuln = 0; paused = false; demoFrozen = true;
+}
+if (window.DEMO_SCENE) setTimeout(() => demoScene(window.DEMO_SCENE), 2300); // after the last screen re-fit
+
 // fixed 60 Hz physics so it plays the same on any Mac display
 let acc = 0, last = performance.now();
 function loop(now) {
   requestAnimationFrame(loop);
   acc += Math.min(now - last, 100); last = now;
   while (acc >= 1000 / 60) {
-    if (state === 'play' && !paused) update();
+    if (state === 'play' && !paused && !demoFrozen) update();
     if (state === 'over') overTimer++;
     acc -= 1000 / 60;
   }

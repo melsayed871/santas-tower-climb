@@ -20,6 +20,12 @@ final class GameViewController: UIViewController, WKScriptMessageHandler, WKNavi
 
         let content = WKUserContentController()
         content.addUserScript(WKUserScript(source: storeBridgeScript(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        #if DEBUG
+        // App Store screenshots: `xcrun simctl launch <device> <bundle id> -demoScene rocket`
+        if let scene = UserDefaults.standard.string(forKey: "demoScene"), scene.allSatisfy({ $0.isLetter }) {
+            content.addUserScript(WKUserScript(source: "window.DEMO_SCENE = '\(scene)';", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+        #endif
         content.add(WeakMessageHandler(self), name: "store")
         config.userContentController = content
 
