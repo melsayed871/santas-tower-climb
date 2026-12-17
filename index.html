@@ -26,16 +26,16 @@
     height: min(96vh, calc(96vw * 4 / 3)); width: auto; }
   .touch-only { display: none !important; }
 
-  /* phones and tablets */
-  body.touch { justify-content: flex-start; padding-top: max(6px, env(safe-area-inset-top)); }
+  /* phones and tablets: the game covers the whole screen, edge to edge */
   body.touch .touch-only { display: flex !important; }
-  body.touch { justify-content: center; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
-  body.touch canvas { width: 100vw; height: auto; border-radius: 0; box-shadow: none; }
-  #pauseBtn { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); width: 44px; height: 34px;
+  body.touch canvas { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; height: 100dvh; border-radius: 0; box-shadow: none; }
+  #safeProbe { position: fixed; top: 0; left: 0; width: 0; height: 0; visibility: hidden; pointer-events: none;
+    padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+  #pauseBtn { position: fixed; top: calc(env(safe-area-inset-top) + 6px); left: 50%; z-index: 2; transform: translateX(-50%); width: 44px; height: 34px;
     border-radius: 8px; border: 1px solid rgba(255,255,255,.3); background: rgba(0,0,0,.35); color: #fff;
     font: 700 14px -apple-system, sans-serif; align-items: center; justify-content: center; padding: 0; }
   @media (orientation: landscape) {
-    body.touch canvas { width: calc((100dvh - 12px) * 0.75); }
+    body.touch canvas { left: 50%; transform: translateX(-50%); width: calc(100dvh * 0.75); }
   }
 </style>
 </head>
@@ -44,6 +44,7 @@
   <canvas id="c" width="480" height="640"></canvas>
   <button id="pauseBtn" class="touch-only" aria-label="Pause">II</button>
 </div>
+<div id="safeProbe"></div>
 <script>
 // Santa's Tower Climb: an original vertical climbing game.
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
@@ -74,16 +75,25 @@ const TOUCH = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in windo
 if (TOUCH) document.body.classList.add('touch');
 
 // phones: make the game area exactly as tall as the screen (same width, more tower visible)
+let safeTop = 0, safeBottom = 0; // notch and home-bar space, in game units
 function fitScreen() {
-  if (!TOUCH) return;
-  const cs = getComputedStyle(document.body);
-  const availH = innerHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-  const portrait = innerHeight > innerWidth;
-  const newH = portrait ? Math.max(640, Math.min(1150, Math.round(W * availH / innerWidth))) : 640;
-  if (newH !== H) { H = newH; cv.height = H; }
+  if (!TOUCH) return false;
+  const r = cv.getBoundingClientRect();
+  if (!r.width || !r.height) return false;
+  const newH = Math.max(640, Math.min(1200, Math.round(W * r.height / r.width)));
+  const ps = getComputedStyle(document.getElementById('safeProbe'));
+  const scale = W / r.width;
+  safeTop = Math.round(parseFloat(ps.paddingTop) * scale);
+  safeBottom = Math.round(parseFloat(ps.paddingBottom) * scale);
+  if (newH !== H) { H = newH; cv.height = H; return true; }
+  return false;
 }
-addEventListener('resize', () => setTimeout(() => { fitScreen(); layoutButtons(); }, 50));
-addEventListener('orientationchange', () => setTimeout(() => { fitScreen(); layoutButtons(); }, 300));
+function refit() { fitScreen(); if (typeof layoutButtons === 'function') layoutButtons(); }
+addEventListener('resize', () => setTimeout(refit, 50));
+addEventListener('orientationchange', () => setTimeout(refit, 300));
+if (window.visualViewport) visualViewport.addEventListener('resize', () => setTimeout(refit, 50));
+// iPhones in app mode can report the final screen size a moment after launch
+for (const t of [100, 400, 1000, 2000]) setTimeout(refit, t);
 const T = (keyboardText, touchText) => TOUCH ? touchText : keyboardText;
 
 function press(k, repeat) {
@@ -551,7 +561,7 @@ function update() {
     camY -= Math.min(scrollSpeed, 5) * slow;
   }
   const screenY = p.y - camY;
-  if (screenY < 180) camY -= (180 - screenY) * 0.25;
+  if (screenY < 180 + safeTop) camY -= (180 + safeTop - screenY) * 0.25;
 
   // combo timer
   if (comboTimer > 0 && --comboTimer === 0) endCombo();
@@ -781,6 +791,7 @@ function drawReindeer(x, y, lead) {
 }
 
 function drawHUD() {
+  ctx.save(); ctx.translate(0, safeTop);
   ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = 'bold 18px -apple-system, sans-serif';
   ctx.fillText(`Floor ${highest}`, WALL + 10, 28);
   ctx.font = '13px -apple-system, sans-serif'; ctx.fillStyle = '#bcd';
@@ -807,10 +818,10 @@ function drawHUD() {
   for (const k of ['shield', 'jump', 'magnet', 'slow']) {
     if (powers[k] <= 0) continue;
     const info = POWER_INFO[k];
-    ctx.fillStyle = 'rgba(0,0,0,.5)'; roundRect(px, H - 34, 84, 24, 6); ctx.fill();
-    ctx.textAlign = 'left'; ctx.font = '15px -apple-system, sans-serif'; ctx.fillText(info.icon, px + 5, H - 17);
-    ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.fillRect(px + 28, H - 25, 50, 6);
-    ctx.fillStyle = info.color; ctx.fillRect(px + 28, H - 25, 50 * powers[k] / info.dur, 6);
+    ctx.fillStyle = 'rgba(0,0,0,.5)'; roundRect(px, H - safeTop - safeBottom - 34, 84, 24, 6); ctx.fill();
+    ctx.textAlign = 'left'; ctx.font = '15px -apple-system, sans-serif'; ctx.fillText(info.icon, px + 5, H - safeTop - safeBottom - 17);
+    ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.fillRect(px + 28, H - safeTop - safeBottom - 25, 50, 6);
+    ctx.fillStyle = info.color; ctx.fillRect(px + 28, H - safeTop - safeBottom - 25, 50 * powers[k] / info.dur, 6);
     px += 90;
   }
   // combo meter
@@ -826,6 +837,7 @@ function drawHUD() {
     ctx.fillStyle = '#ffe27a'; ctx.fillText(q.text, W / 2, q.y);
     ctx.globalAlpha = 1;
   }
+  ctx.restore();
 }
 
 function centerText(lines) {
